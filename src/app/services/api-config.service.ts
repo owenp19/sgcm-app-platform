@@ -1,6 +1,10 @@
 import { Injectable } from '@angular/core';
 import { Preferences } from '@capacitor/preferences';
 import { environment } from '../../environments/environment';
+import {
+  ApiDestinationPolicy,
+  validateConfiguredApiUrl,
+} from '../core/security/api-destination';
 
 export const SERVER_URL_KEY = 'occre_server_url';
 
@@ -12,11 +16,28 @@ export const SERVER_URL_KEY = 'occre_server_url';
 export class ApiConfigService {
   private baseUrl = environment.apiUrl;
 
+  get destinationPolicy(): ApiDestinationPolicy {
+    return {
+      production: environment.production,
+      configuredApiUrl: environment.apiUrl,
+      // En nativo el esquema puede ser capacitor://; se usa un origen HTTPS
+      // ficticio solo para resolver rutas relativas, nunca para reescribirlas.
+      appOrigin: this.appOrigin(),
+      customApiUrl: this.baseUrl !== environment.apiUrl ? this.baseUrl : null,
+    };
+  }
+
   /** Carga la URL guardada antes del bootstrap de la app. */
   async load(): Promise<void> {
+    if (environment.production) return;
+
     const { value } = await Preferences.get({ key: SERVER_URL_KEY });
-    if (value) {
-      this.baseUrl = this.normalize(value);
+    if (!value) return;
+
+    try {
+      this.baseUrl = validateConfiguredApiUrl(value, this.destinationPolicy);
+    } catch {
+      // Configuración inválida o externa: se ignora, nunca se usa.
     }
   }
 
@@ -25,9 +46,9 @@ export class ApiConfigService {
   }
 
   async setApiUrl(url: string): Promise<void> {
-    const normalized = this.normalize(url);
-    this.baseUrl = normalized;
-    await Preferences.set({ key: SERVER_URL_KEY, value: normalized });
+    const validated = validateConfiguredApiUrl(url, this.destinationPolicy);
+    this.baseUrl = validated;
+    await Preferences.set({ key: SERVER_URL_KEY, value: validated });
   }
 
   async resetToDefault(): Promise<void> {
@@ -42,15 +63,17 @@ export class ApiConfigService {
 
   /** Vuelve a cargar la URL guardada en preferencias (si existe). */
   async reload(): Promise<void> {
-    const { value } = await Preferences.get({ key: SERVER_URL_KEY });
-    this.baseUrl = value ? this.normalize(value) : environment.apiUrl;
+    this.baseUrl = environment.apiUrl;
+    await this.load();
   }
 
   get isCustom(): boolean {
     return this.baseUrl !== environment.apiUrl;
   }
 
-  private normalize(url: string): string {
-    return url.trim().replace(/\/+$/, '');
+  private appOrigin(): string | undefined {
+    if (typeof location === 'undefined') return undefined;
+    if (/^https?:\/\//i.test(location.origin)) return location.origin;
+    return 'https://app.local';
   }
 }

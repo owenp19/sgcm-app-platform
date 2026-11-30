@@ -142,15 +142,11 @@ export interface SearchResponse {
   document_number: string;
   entry_date: string;
   return_date: string;
-  lodging_name: string;
-  lodging_sector: string;
   amount: number;
   currency: string;
   payment_status: string;
   card_status: string;
-  qr_code: string | null;
-  receipt_url: string | null;
-  created_at: string;
+  pii_masked: boolean;
 }
 
 @Injectable({ providedIn: 'root' })

@@ -31,11 +31,13 @@ export class AppComponent implements OnDestroy {
     private readonly deviceService: DeviceService,
   ) {
 
-    if (Capacitor.isNativePlatform() && this.authService.isAuthenticated()) {
-      this.deviceService.registerPushNotifications().catch((err) => {
-        console.warn('[Push] Registro en arranque fallido:', err);
-      });
-    }
+    void this.authService.restoreSession().then(() => {
+      if (Capacitor.isNativePlatform() && this.authService.isAuthenticated()) {
+        this.deviceService.registerPushNotifications().catch(() => {
+          // El registro de push es auxiliar; no debe exponer detalles de la sesión.
+        });
+      }
+    });
 
     this.subs.push(
       this.loadingService.loading$.subscribe((loading) => {

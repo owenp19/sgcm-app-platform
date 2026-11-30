@@ -20,3 +20,5 @@
 - [x] Suite de seguridad ampliada a 31 pruebas en verde (JWT, health, privacidad de recibo)
 - [x] Auditoría de seguridad integral: corrección de verifyByQrToken PII (TourismCardController), getAllAppointments PII (AppointmentController), ChatController log exposure; 31 pruebas de seguridad en verde
 - [x] Sistema de Backups y Recuperación OCCRE: documentación (docs/backups/01-05), scripts (scripts/backup/backup-completo.ps1, verificar-integridad.ps1, configurar-tarea-programada.ps1), guía (scripts/restore/leeme-recuperacion.md), prueba de restauración exitosa en BD temporal, 31 pruebas de seguridad en verde
+- [x] SEC-02: allowlist de destinos de API, bloqueo de HTTP en producción, override de URL desactivado en producción, validación de redirecciones y 19 pruebas focalizadas en verde
+- [x] Reconstrucción del entorno `.opencode`: 23 skills nativas, catálogo, `AGENTS.md` OpenCode-exclusivo y eliminación de engines/skills obsoletas

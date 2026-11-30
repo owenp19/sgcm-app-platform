@@ -25,9 +25,11 @@ class RagKnowledgeService
             throw new \RuntimeException('GEMINI_API_KEY no configurada');
         }
 
-        $response = Http::timeout(30)->post(
-            self::API_BASE."/models/{$model}:embedContent?key={$apiKey}",
-            [
+        $response = Http::timeout(30)
+            ->withHeaders(['x-goog-api-key' => $apiKey])
+            ->post(
+                self::API_BASE."/models/{$model}:embedContent",
+                [
                 'model' => "models/{$model}",
                 'content' => [
                     'parts' => [['text' => mb_substr($text, 0, 4000)]],

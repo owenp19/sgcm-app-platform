@@ -63,10 +63,10 @@ class ChatController extends Controller
     {
         $data = $request->validate([
             'message' => ['required', 'string', 'max:4000'],
-            'context' => ['nullable', 'string', 'max:12000'],
-            'history' => ['nullable', 'array'],
-            'history.*.role' => ['required_with:history', 'string'],
-            'history.*.text' => ['required_with:history', 'string'],
+            'context' => ['nullable', 'string', 'max:4000'],
+            'history' => ['nullable', 'array', 'max:10'],
+            'history.*.role' => ['required_with:history', 'string', 'in:user,model'],
+            'history.*.text' => ['required_with:history', 'string', 'max:2000'],
         ]);
 
         $ragContext = $this->rag->buildContext($data['message'], 4);

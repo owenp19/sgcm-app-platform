@@ -2,7 +2,7 @@
 
 **Fecha:** 2026-11-12  
 **Proyecto:** OCCRE (SGCM Platform)  
-**Estado:** Pendiente de autorización para correcciones críticas y de autenticación
+**Estado:** Fase 2 aplicada — correcciones de bajo riesgo completadas; cambios de autenticación e infraestructura pendientes de autorización
 
 ---
 
@@ -164,37 +164,37 @@ Estas correcciones no alteran autenticación, permisos, estructura de BD, ni con
 ## IMPLEMENTACIÓN POR FASES
 
 ### Fase 1 — Correcciones de bajo riesgo (inmediato, sin autorización)
-- [ ] CORR-01: Proteger Swagger documentation
+- [x] CORR-01: Proteger Swagger documentation en producción
 
 ### Fase 2 — Correcciones que requieren autorización (presentar plan, esperar aprobación)
-- [ ] CORR-02: APP_DEBUG=false
-- [ ] CORR-03: FRONTEND_URL específico en CORS
-- [ ] CORR-04: Reducir JWT_TTL
-- [ ] CORR-05: JWT en cookies HttpOnly (verificar compatibilidad)
-- [ ] CORR-06: Autenticación en endpoints públicos con PII
-- [ ] CORR-07: Cambiar PAYMENT_WEBHOOK_SECRET
-- [ ] CORR-08: API Key Gemini en header
-- [ ] CORR-09: TLS para MySQL
+- [x] CORR-02: APP_DEBUG=false en producción (forzado por configuración, sin tocar `.env`)
+- [x] CORR-03: FRONTEND_URL específico en CORS (fallback seguro sin `*`)
+- [ ] CORR-04: Reducir JWT_TTL — pendiente de autorización
+- [ ] CORR-05: JWT en cookies HttpOnly — pendiente de plan de migración
+- [x] CORR-06: Autenticación/credencial en endpoints públicos con PII (staff, alta entropía o token firmado)
+- [ ] CORR-07: Cambiar PAYMENT_WEBHOOK_SECRET en `.env` — pendiente de acción del usuario; el webhook ya falla cerrado en producción
+- [x] CORR-08: API Key Gemini en header
+- [ ] CORR-09: TLS para MySQL — pendiente de autorización e infraestructura
 
 ### Fase 3 — Correcciones medias (requieren evaluación de impacto)
-- [ ] Implementar bloqueo de cuenta por fuerza bruta
-- [ ] Migrar caché de revocación JWT a Redis/DB
-- [ ] Reemplazar `forceFill` con `fill` + campos explícitos
-- [ ] Agregar confirmación de email en `changeEmail`
-- [ ] Mejorar AuthGuard para validar expiración de token
-- [ ] Agregar AuthGuard a ruta admin
-- [ ] Implementar límite de sesiones concurrentes
-- [ ] Invalidar todos los tokens en logout
-- [ ] Agregar filtrado de prompt injection en chatbot
-- [ ] Validar contexto del cliente en chatbot
+- [ ] Implementar bloqueo de cuenta por fuerza bruta — pendiente de autorización (flujo de login)
+- [ ] Migrar caché de revocación JWT a Redis/DB — pendiente de infraestructura
+- [ ] Reemplazar `forceFill` con `fill` + campos explícitos — revisado: los valores son controlados por el servidor; no explotable sin control del backend
+- [ ] Agregar confirmación de email en `changeEmail` — pendiente de autorización
+- [x] Mejorar AuthGuard para validar expiración de token
+- [ ] Agregar AuthGuard a ruta admin — mitigado por `AdminGuard` en todas las rutas hijas
+- [ ] Implementar límite de sesiones concurrentes — pendiente de autorización
+- [ ] Invalidar todos los tokens en logout — pendiente de autorización (afecta multi-dispositivo)
+- [x] Agregar filtrado de prompt injection en chatbot
+- [x] Validar contexto del cliente en chatbot
 
 ### Fase 4 — Correcciones bajas y preventivas
-- [ ] Sanitizar respuestas de Gemini (defensa en profundidad)
-- [ ] Mover `laravel/tinker` a require-dev
-- [ ] Agregar cabeceras de seguridad (CSP, HSTS, etc.)
-- [ ] Verificar `usesCleartextTraffic="false"` en Android
-- [ ] Ejecutar `npm audit` y `composer audit` periódicamente
-- [ ] Probar restauración de backups trimestralmente
+- [ ] Sanitizar respuestas de Gemini (defensa en profundidad; Angular ya escapa)
+- [ ] Mover `laravel/tinker` a require-dev — pendiente de autorización (modifica composer.json)
+- [x] Agregar cabeceras de seguridad (X-Content-Type-Options, X-Frame-Options, Referrer-Policy, Permissions-Policy, HSTS)
+- [x] Verificar `usesCleartextTraffic="false"` en Android — el manifest de release no lo habilita; solo debug
+- [x] Ejecutar `npm audit` y `composer audit` — hallazgos nuevos documentados (VULN-029/VULN-030)
+- [ ] Probar restauración de backups trimestralmente — acción operativa
 
 ---
 

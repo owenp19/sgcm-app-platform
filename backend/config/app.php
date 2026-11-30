@@ -39,7 +39,11 @@ return [
     |
     */
 
-    'debug' => (bool) env('APP_DEBUG', false),
+    // En producción los errores nunca exponen trazas, incluso si APP_DEBUG=true
+    // queda mal configurado en el entorno. En local se respeta APP_DEBUG.
+    'debug' => env('APP_ENV', 'production') === 'production'
+        ? false
+        : (bool) env('APP_DEBUG', false),
 
     /*
     |--------------------------------------------------------------------------

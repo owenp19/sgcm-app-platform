@@ -1,9 +1,11 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
+import { Capacitor } from '@capacitor/core';
 import { SecureStorageService } from './secure-storage.service';
 import { ApiConfigService } from './api-config.service';
 import { firstValueFrom } from 'rxjs';
+import { tap } from 'rxjs/operators';
 
 export interface User {
   id: number;
@@ -28,15 +30,14 @@ export class AuthService {
   private get apiUrl(): string {
     return `${this.apiConfig.getApiUrl()}/auth`;
   }
-  private readonly TOKEN_KEY = 'occre_token';
-  private readonly USER_KEY = 'occre_user';
-
   constructor(
     private readonly http: HttpClient,
     private readonly router: Router,
     private readonly secureStorage: SecureStorageService,
     private readonly apiConfig: ApiConfigService,
-  ) { }
+  ) {
+    void this.secureStorage.purgeLegacyStorage();
+  }
 
   getToken(): string | null {
     return this.secureStorage.getToken();
@@ -56,7 +57,50 @@ export class AuthService {
   }
 
   isAuthenticated(): boolean {
-    return !!this.secureStorage.getToken();
+    if (!Capacitor.isNativePlatform()) {
+      // La autoridad es la cookie HttpOnly; este marcador solo controla la UI.
+      return this.secureStorage.isWebSessionActive();
+    }
+
+    const token = this.secureStorage.getToken();
+    if (!token || this.isTokenExpired(token)) {
+      void this.clearLocalSession();
+      return false;
+    }
+
+    return true;
+  }
+
+  async restoreSession(): Promise<void> {
+    await this.secureStorage.ready;
+
+    if (Capacitor.isNativePlatform()) {
+      if (!this.secureStorage.getToken()) return;
+    } else if (!this.secureStorage.isWebSessionActive()) {
+      return;
+    }
+
+    try {
+      const profile = await firstValueFrom(this.getProfile());
+      await this.secureStorage.saveUserJson(JSON.stringify(profile.user));
+    } catch {
+      await this.clearLocalSession();
+    }
+  }
+
+  private isTokenExpired(token: string): boolean {
+    const parts = token.split('.');
+    if (parts.length < 2) return true;
+
+    try {
+      const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, '=');
+      const payload = JSON.parse(atob(padded)) as { exp?: number };
+
+      return typeof payload.exp !== 'number' || payload.exp * 1000 <= Date.now();
+    } catch {
+      return true;
+    }
   }
 
   hasRole(role: string): boolean {
@@ -86,8 +130,21 @@ export class AuthService {
   }
 
   async saveSession(token: string, user: User): Promise<void> {
-    await this.secureStorage.save(this.TOKEN_KEY, token);
-    await this.secureStorage.save(this.USER_KEY, JSON.stringify(user));
+    await this.secureStorage.saveToken(token);
+    await this.secureStorage.saveUserJson(JSON.stringify(user));
+    this.secureStorage.markWebSessionActive();
+  }
+
+  refreshSession() {
+    return this.http.post<{ token: string }>(`${this.apiUrl}/refresh`, {}).pipe(
+      tap((response) => {
+        void this.secureStorage.saveToken(response.token);
+      }),
+    );
+  }
+
+  async clearLocalSession(): Promise<void> {
+    await this.secureStorage.clearSession();
   }
 
   getProfile() {
@@ -117,11 +174,12 @@ export class AuthService {
   resetPassword(token: string, password: string) {
     return this.http.post<{ message: string }>(`${this.apiUrl}/reset-password`, { token, password }, {
       headers: { 'X-Skip-Error-Toast': 'true' },
-    });
+    }).pipe(tap(() => { void this.clearLocalSession(); }));
   }
 
   changePassword(currentPassword: string, newPassword: string) {
-    return this.http.put<{ message: string }>(`${this.apiUrl}/change-password`, { currentPassword, newPassword });
+    return this.http.put<{ message: string }>(`${this.apiUrl}/change-password`, { currentPassword, newPassword })
+      .pipe(tap(() => { void this.clearLocalSession(); }));
   }
 
   changeEmail(newEmail: string, currentPassword: string) {
@@ -129,8 +187,12 @@ export class AuthService {
   }
 
   async logout(): Promise<void> {
-    await this.secureStorage.remove(this.TOKEN_KEY);
-    await this.secureStorage.remove(this.USER_KEY);
+    try {
+      await firstValueFrom(this.http.post(`${this.apiUrl}/logout`, {}));
+    } catch {
+      // La sesión ya estaba revocada: se cierra localmente de todos modos.
+    }
+    await this.clearLocalSession();
     await this.router.navigate(['/login']);
   }
 

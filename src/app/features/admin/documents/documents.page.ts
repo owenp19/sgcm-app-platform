@@ -65,13 +65,31 @@ export class DocumentsPage implements OnInit {
     this.loadDocuments(1);
   }
 
-  getDocumentUrl(doc: any): string {
-    const token = this.authService.getToken();
-    return `${this.apiConfig.getApiUrl()}/documents/${doc.id}/download?token=${token}`;
+  private documentUrl(doc: any): string {
+    return `${this.apiConfig.getApiUrl()}/documents/${doc.id}/download`;
   }
 
-  openDocument(doc: any) {
-    window.open(this.getDocumentUrl(doc), '_blank');
+  getDocumentUrl(doc: any): string {
+    return this.documentUrl(doc);
+  }
+
+  async openDocument(doc: any): Promise<void> {
+    const token = this.authService.getToken();
+
+    if (!token) {
+      // Web/PWA: la cookie HttpOnly se envía en la navegación de nivel superior.
+      window.open(this.documentUrl(doc), '_blank');
+      return;
+    }
+
+    const response = await fetch(this.documentUrl(doc), {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) return;
+
+    const objectUrl = URL.createObjectURL(await response.blob());
+    window.open(objectUrl, '_blank');
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
   }
 
   async validateDocument(doc: any, isValid: boolean) {

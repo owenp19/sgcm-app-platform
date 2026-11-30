@@ -180,7 +180,9 @@ export class RegisterPage {
   }
 
   public get isPasswordValid(): boolean {
-    return this.form.password.length >= 6;
+    return this.form.password.length >= 8 &&
+      /[A-Za-z]/.test(this.form.password) &&
+      /\d/.test(this.form.password);
   }
 
   public get isFormValid(): boolean {

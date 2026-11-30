@@ -2,7 +2,7 @@
 
 **Fecha:** 2026-11-12  
 **Proyecto:** OCCRE (SGCM Platform)  
-**Estado:** Abiertas — pendiente de autorización para corrección crítica  
+**Estado:** Fase 2 aplicada — 12 vulnerabilidades corregidas; 12 pendientes de autorización; 2 hallazgos nuevos de dependencias  
 **Clasificación:** Según severidad (Crítica, Alta, Media, Baja, Preventiva)
 
 ---
@@ -112,6 +112,34 @@
 | VULN-FIXED-15 | ChatController logueaba excepción | `Log::error` sin mensaje de excepción | 2026-11-12 | Pruebas de seguridad |
 
 **Total corregidas:** 15 vulnerabilidades
+
+---
+
+## Fase 2 — Correcciones aplicadas (2026-11-12)
+
+| ID | Severidad original | Corrección | Evidencia |
+|----|-------------------|------------|-----------|
+| VULN-01 | Crítica | Búsqueda pública con datos mínimos y PII enmascarada para códigos antiguos | `Phase2HardeningTest` (2 pruebas) |
+| VULN-02 | Crítica | `share-location` exige staff, código de alta entropía o token firmado | `Phase2HardeningTest` (3 pruebas) |
+| VULN-04 | Alta | `debug=false` forzado cuando `APP_ENV=production` | Revisión de `config/app.php` |
+| VULN-05 | Alta | CORS sin fallback a `*` | Revisión de `config/cors.php` |
+| VULN-07 | Alta | Contraseña mínimo 8 con letra y dígito (backend + frontend) | `test_registro_rechaza_contrasena_debil_y_acepta_politica_fuerte` |
+| VULN-08 | Alta | `listUsers` con límite 100 y PII enmascarada para funcionario | 2 pruebas de listado |
+| VULN-09 | Alta | API key de Gemini en header `x-goog-api-key` | Revisión de código |
+| VULN-10 | Alta | Webhook falla cerrado en producción con secreto por defecto | Revisión de middleware |
+| VULN-16 | Media | `AuthGuard` valida expiración del JWT | Revisión de código |
+| VULN-20/21 | Media | Validación de historial/contexto y reglas anti-inyección | `test_chat_rechaza_roles_de_historial_no_permitidos` |
+| VULN-24 | Baja/Media | Swagger protegido en producción | Revisión de `config/l5-swagger.php` |
+| VULN-27 | Baja | Cabeceras de seguridad en respuestas API | `test_respuestas_api_incluyen_cabeceras_de_seguridad` |
+
+**Informe detallado:** `docs/security-audit/16-fase2-correcciones.md`
+
+### Hallazgos nuevos de dependencias (pendientes de autorización)
+
+| ID | Hallazgo | Evidencia | Corrección propuesta |
+|----|----------|-----------|----------------------|
+| VULN-029 | 8 advisories de Composer en 5 paquetes (grpc, symfony/http-foundation, http-kernel, routing, yaml) | `composer audit` 2026-11-12 | `composer update` dirigido a versiones parcheadas |
+| VULN-030 | 20 vulnerabilidades npm (3 críticas, 9 altas, 8 moderadas) | `npm audit --omit=dev` 2026-11-12 | Actualización dirigida con revisión de lockfile |
 
 ---
 

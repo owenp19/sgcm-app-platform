@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Http\Middleware\SessionCookieBridge;
 use App\Http\Controllers\Controller;
 use App\Jobs\SendMailJob;
 use App\Models\AuditLog;
@@ -10,6 +11,7 @@ use App\Models\UserPreference;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -25,11 +27,75 @@ class AuthController extends Controller
         return (int) config('jwt.ttl', 10080);
     }
 
+    private function withSessionCookies(JsonResponse $response, string $token, Request $request, bool $rotateCsrf = true): JsonResponse
+    {
+        $minutes = $this->jwtTtl();
+        $existingCsrf = $request->cookies->get(SessionCookieBridge::CSRF_COOKIE);
+        $csrf = ($rotateCsrf || ! is_string($existingCsrf)) ? Str::random(40) : $existingCsrf;
+
+        $response->withCookie(Cookie::make(
+            SessionCookieBridge::COOKIE,
+            $token,
+            $minutes,
+            '/',
+            null,
+            true,
+            true,
+            false,
+            'lax',
+        ));
+
+        if ($csrf !== $existingCsrf) {
+            $response->withCookie(Cookie::make(
+                SessionCookieBridge::CSRF_COOKIE,
+                $csrf,
+                $minutes,
+                '/',
+                null,
+                true,
+                false,
+                false,
+                'lax',
+            ));
+        }
+
+        // Doble submit: el cliente guarda este valor y lo devuelve en X-CSRF-Token.
+        $response->headers->set('X-CSRF-Token', $csrf);
+
+        return $response;
+    }
+
+    private function withoutSessionCookies(JsonResponse $response): JsonResponse
+    {
+        $response->withCookie(Cookie::forget(SessionCookieBridge::COOKIE, '/', null, true, true, false, 'lax'));
+        $response->withCookie(Cookie::forget(SessionCookieBridge::CSRF_COOKIE, '/', null, true, false, false, 'lax'));
+
+        return $response;
+    }
+
     private function rolesOf(User $user): array
     {
         $roles = $user->roles->pluck('name')->all();
 
         return $roles ?: ['ciudadano'];
+    }
+
+    /**
+     * Enmascara un identificador dejando visibles solo los últimos 4 caracteres.
+     */
+    private function maskTail(?string $value): ?string
+    {
+        if ($value === null || $value === '') {
+            return $value;
+        }
+
+        $length = mb_strlen($value);
+
+        if ($length <= 4) {
+            return str_repeat('*', max(2, $length));
+        }
+
+        return str_repeat('*', $length - 4).mb_substr($value, -4);
     }
 
     #[OA\Post(
@@ -44,7 +110,7 @@ class AuthController extends Controller
                     new OA\Property(property: 'firstName', type: 'string', example: 'Owen'),
                     new OA\Property(property: 'lastName', type: 'string', example: 'Pérez'),
                     new OA\Property(property: 'email', type: 'string', format: 'email'),
-                    new OA\Property(property: 'password', type: 'string', format: 'password', minLength: 6),
+                    new OA\Property(property: 'password', type: 'string', format: 'password', minLength: 8),
                     new OA\Property(property: 'documentType', type: 'string', example: 'CC'),
                     new OA\Property(property: 'documentNumber', type: 'string', example: '1020304050'),
                     new OA\Property(property: 'phone', type: 'string', example: '3001234567'),
@@ -64,7 +130,7 @@ class AuthController extends Controller
             'firstName' => ['required', 'string', 'min:2', 'max:100'],
             'lastName' => ['required', 'string', 'min:2', 'max:100'],
             'email' => ['required', 'email', 'max:255'],
-            'password' => ['required', 'string', 'min:6'],
+            'password' => ['required', 'string', 'min:8', 'regex:/[A-Za-z]/', 'regex:/\d/'],
             'documentType' => ['nullable', 'string', 'max:10'],
             'documentNumber' => ['nullable', 'string', 'max:50'],
             'phone' => ['nullable', 'string', 'max:30'],
@@ -97,7 +163,7 @@ class AuthController extends Controller
 
         AuditLog::record($user->id, 'register', 'user', $user->id, ['email' => $user->email]);
 
-        return response()->json([
+        $response = response()->json([
             'message' => 'Usuario registrado exitosamente',
             'token' => $token,
             'user' => [
@@ -112,6 +178,8 @@ class AuthController extends Controller
                 'roles' => ['ciudadano'],
             ],
         ], 201);
+
+        return $this->withSessionCookies($response, $token, $request);
     }
 
     #[OA\Post(
@@ -162,7 +230,7 @@ class AuthController extends Controller
 
         AuditLog::record($user->id, 'login', 'user', $user->id, ['email' => $user->email]);
 
-        return response()->json([
+        $response = response()->json([
             'message' => 'Inicio de sesión exitoso',
             'token' => $token,
             'user' => [
@@ -177,6 +245,8 @@ class AuthController extends Controller
                 'roles' => $this->rolesOf($user),
             ],
         ]);
+
+        return $this->withSessionCookies($response, $token, $request);
     }
 
     #[OA\Post(
@@ -189,19 +259,24 @@ class AuthController extends Controller
             new OA\Response(response: 401, description: 'Token no válido o expirado'),
         ]
     )]
-    public function refresh(): JsonResponse
+    public function refresh(Request $request): JsonResponse
     {
         try {
+            // refresh() invalida el token anterior (rotación) cuando el blacklist está activo.
             $token = auth('api')->refresh();
         } catch (JWTException) {
-            return response()->json(['error' => 'Token no válido o expirado'], 401);
+            return $this->withoutSessionCookies(
+                response()->json(['error' => 'Token no válido o expirado'], 401),
+            );
         }
 
-        return response()->json([
+        $response = response()->json([
             'token' => $token,
             'token_type' => 'bearer',
-            'expires_in' => (int) config('jwt.ttl', 60) * 60,
+            'expires_in' => $this->jwtTtl() * 60,
         ]);
+
+        return $this->withSessionCookies($response, $token, $request, false);
     }
 
     #[OA\Post(
@@ -222,7 +297,9 @@ class AuthController extends Controller
             // El token ya estaba expirado o invalidado: la sesión sigue cerrada.
         }
 
-        return response()->json(['message' => 'Sesión cerrada exitosamente']);
+        return $this->withoutSessionCookies(
+            response()->json(['message' => 'Sesión cerrada exitosamente']),
+        );
     }
 
     #[OA\Get(
@@ -422,7 +499,7 @@ class AuthController extends Controller
                 required: ['token', 'password'],
                 properties: [
                     new OA\Property(property: 'token', type: 'string', description: 'Token de recuperación'),
-                    new OA\Property(property: 'password', type: 'string', format: 'password', minLength: 6),
+                    new OA\Property(property: 'password', type: 'string', format: 'password', minLength: 8),
                 ]
             )
         ),
@@ -436,7 +513,7 @@ class AuthController extends Controller
     {
         $data = $request->validate([
             'token' => ['required', 'string'],
-            'password' => ['required', 'string', 'min:6'],
+            'password' => ['required', 'string', 'min:8', 'regex:/[A-Za-z]/', 'regex:/\d/'],
         ]);
 
         $user = User::where('reset_token', hash('sha256', $data['token']))
@@ -458,7 +535,9 @@ class AuthController extends Controller
 
         AuditLog::record($user->id, 'reset_password', 'user', $user->id);
 
-        return response()->json(['message' => 'Contraseña restablecida exitosamente']);
+        return $this->withoutSessionCookies(
+            response()->json(['message' => 'Contraseña restablecida exitosamente']),
+        );
     }
 
     #[OA\Put(
@@ -472,7 +551,7 @@ class AuthController extends Controller
                 required: ['currentPassword', 'newPassword'],
                 properties: [
                     new OA\Property(property: 'currentPassword', type: 'string', format: 'password'),
-                    new OA\Property(property: 'newPassword', type: 'string', format: 'password', minLength: 6, description: 'Debe ser distinta de la actual'),
+                    new OA\Property(property: 'newPassword', type: 'string', format: 'password', minLength: 8, description: 'Debe ser distinta de la actual'),
                 ]
             )
         ),
@@ -489,7 +568,7 @@ class AuthController extends Controller
 
         $data = $request->validate([
             'currentPassword' => ['required', 'string'],
-            'newPassword' => ['required', 'string', 'min:6', 'different:currentPassword'],
+            'newPassword' => ['required', 'string', 'min:8', 'regex:/[A-Za-z]/', 'regex:/\d/', 'different:currentPassword'],
         ]);
 
         if (! Hash::check($data['currentPassword'], $user->password)) {
@@ -510,7 +589,9 @@ class AuthController extends Controller
 
         AuditLog::record($user->id, 'change_password', 'user', $user->id);
 
-        return response()->json(['message' => 'Contraseña actualizada exitosamente']);
+        return $this->withoutSessionCookies(
+            response()->json(['message' => 'Contraseña actualizada exitosamente']),
+        );
     }
 
     #[OA\Put(
@@ -588,8 +669,14 @@ class AuthController extends Controller
     )]
     public function listUsers(Request $request): JsonResponse
     {
-        $page = max(1, (int) $request->query('page', '1'));
-        $limit = max(1, (int) $request->query('limit', '20'));
+        $data = $request->validate([
+            'page' => ['nullable', 'integer', 'min:1'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
+
+        $page = (int) ($data['page'] ?? 1);
+        $limit = (int) ($data['limit'] ?? 20);
+        $isAdmin = (bool) $request->user()?->hasRole('admin');
 
         $total = User::count();
         $users = User::with('roles')
@@ -603,9 +690,11 @@ class AuthController extends Controller
                 'firstName' => $u->first_name,
                 'lastName' => $u->last_name,
                 'email' => $u->email,
+                // Documento y teléfono solo completos para administradores;
+                // el resto del staff recibe datos enmascarados.
                 'documentType' => $u->document_type,
-                'documentNumber' => $u->document_number,
-                'phone' => $u->phone,
+                'documentNumber' => $isAdmin ? $u->document_number : $this->maskTail($u->document_number),
+                'phone' => $isAdmin ? $u->phone : $this->maskTail($u->phone),
                 'photoUrl' => $u->photo_url,
                 'roles' => $u->roles->isNotEmpty() ? $u->roles->pluck('name')->all() : ['ciudadano'],
                 'createdAt' => $u->created_at?->toISOString(),

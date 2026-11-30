@@ -60,3 +60,30 @@
 - `npm run dev` verificado funcionando (frontend 8100 + backend 8000)
 - No se modificó la interfaz gráfica ni lógica institucional
 
+## Checkpoint 2026-11-12 (Fase 2 — Correcciones)
+- Skills cargadas: occre-security-baseline, occre-laravel-expert, occre-api-security, occre-database-security, occre-testing-quality, safety-guard, verification-loop, occre-token-efficient.
+- 12 hallazgos corregidos: VULN-01, 02, 04, 05, 07, 08, 09, 10, 16, 20/21, 24, 27 (detalle en `docs/security-audit/16-fase2-correcciones.md`).
+- Pruebas: `Phase2HardeningTest` 10/10 (38 aserciones); suite `tests/Feature/Security` 41/41 (128 aserciones) re-ejecutada tras el último cambio; `php -l` limpio en 10 archivos; build Angular de producción OK (265 s).
+- Respaldos: `C:\Users\Owen\Backups\OCCRE\fase2-seguridad-2026-11-12\` (originales pre-cambio).
+- `composer audit`: 8 advisories en 5 paquetes (VULN-029, no aplicado). `npm audit --omit=dev`: 20 vulnerabilidades (VULN-030, no aplicado).
+- No se modificó `.env`, autenticación, migraciones ni datos. Sin commits ni push.
+- Pendiente: autorización explícita para JWT cookies, TTL, fuerza bruta, TLS MySQL, confirmación de email, sesiones, logout global, tinker y actualización de dependencias.
+
+## Checkpoint 2026-11-30 (SEC-02)
+- Skills activadas: `super-ahorro-tokens`, `occre-security-baseline`.
+- Política de destinos aislada en `src/app/core/security/api-destination.ts`; interceptor y `ApiConfigService` adaptados sin tocar autenticación ni otros interceptores.
+- Allowlist: esquema/host/puerto; HTTP bloqueado en producción; overrides solo locales en desarrollo; redirecciones validadas (`url`, `Location`, `error.url`).
+- Pruebas: `npm run test:security` 19/19; `npx tsc --noEmit -p tsconfig.app.json` OK; `npm run build` OK.
+- Sin commits, push ni despliegues; pendiente prueba manual nativa de rutas relativas.
+
+## Checkpoint 2026-11-30 (Reconstrucción de entorno OpenCode)
+- Skills activadas: `occre-super-token-saver`, `ui-ux-pro-max` (descubrimiento nativo verificado).
+- Eliminados: `.opencode/superpowers/`, `.opencode/external/` (3 subcarpetas), 16 skills obsoletas y `design-system`; `occre-laravel-boost-prep` sin dependencia activa de Laravel Boost.
+- 23 skills nativas en `.opencode/skills/`: todas con frontmatter válido, nombre = directorio y 10 apartados.
+- `AGENTS.md` reescrito para OpenCode exclusivo; `.opencode/skills/README.md` creado como índice.
+- Identidad visual conservada; `ui-ux-pro-max` conserva `data/`, `stacks/`, `scripts/`, `tests/`, `fixtures/` y `catalogs/`.
+- `opencode.json` sin cambios (plugin context7 legítimo conservado); configuración global intacta.
+- Validación: 23/23 estructura PASS; descubrimiento nativo PASS; sin referencias a entornos externos en skills ni `AGENTS.md`.
+- `.opencode/` está gitignored: cambios locales, sin commits ni push.
+- 2026-11-30: `AGENTS.md` incorpora regla prioritaria de invocación obligatoria de `occre-super-token-saver` antes de cualquier solicitud; ID real descubierto en `.opencode/skills/`, invocación nativa exitosa y configuración sin reglas denegatorias.
+

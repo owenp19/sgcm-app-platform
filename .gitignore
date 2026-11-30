@@ -1,92 +1,543 @@
-# Specifies intentionally untracked files to ignore when using Git
-# http://git-scm.com/docs/gitignore
+# ============================================================
+# OCCRE / SGCM
+# GITIGNORE GENERAL DEL PROYECTO
+# Angular 20 + Ionic 8 + Capacitor 8
+# Laravel 12 + PHP 8.2 + MySQL + Python 3.12
+# ============================================================
 
-*~
-*.sw[mnpcod]
-.tmp
-*.tmp
-*.tmp.*
-UserInterfaceState.xcuserstate
+
+# ============================================================
+# 01. SISTEMA OPERATIVO
+# ============================================================
+
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Thumbs.db:encryptable
+desktop.ini
 $RECYCLE.BIN/
+.Spotlight-V100/
+.Trashes/
+ehthumbs.db
+Icon?
+
+
+# ============================================================
+# 02. EDITORES E IDE
+# ============================================================
+
+.idea/
+.vscode/
+.fleet/
+.history/
+.c9/
+.settings/
+
+*.sublime-project
+*.sublime-workspace
+*.code-workspace
+*.iml
+*.launch
+*.swp
+*.swo
+
+.project
+.classpath
+
+UserInterfaceState.xcuserstate
+*.xcuserstate
+
+
+# ============================================================
+# 03. OPENCODE - SKILLS COMPARTIDAS Y CONFIGURACIÓN LOCAL
+# ============================================================
+
+# IMPORTANTE:
+# Las skills de OCCRE SÍ deben subirse a GitHub.
+# Se necesitan para trabajar desde otros computadores.
+#
+# Se permite versionar:
+# .opencode/skills/**
+#
+# Se excluyen los demás elementos locales de .opencode.
+
+.opencode/*
+
+# Excepción: conservar todas las skills y sus archivos.
+!.opencode/skills/
+!.opencode/skills/**
+
+# Configuración personal de OpenCode.
+opencode.json
+opencode.jsonc
+
+# Configuración local adicional.
+.opencode/opencode.json
+.opencode/opencode.jsonc
+
+
+# ============================================================
+# 04. CREDENCIALES Y VARIABLES DE ENTORNO
+# ============================================================
+
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.*.example
+
+auth.json
+**/auth.json
+
+credentials.json
+**/credentials.json
+
+secrets/
+credentials/
+
+**/secrets/
+**/credentials/
+
+# Claves privadas y certificados.
+
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+*.provisionprofile
+
+keystore.properties
+
+# Configuración de servicios externos.
+
+google-services.json
+GoogleService-Info.plist
+
+*service-account*.json
+*serviceaccount*.json
+firebase-adminsdk*.json
+
+
+# ============================================================
+# 05. DEPENDENCIAS JAVASCRIPT / NODE
+# ============================================================
+
+node_modules/
+**/node_modules/
+
+.npm/
+.pnpm-store/
+.yarn/cache/
+.yarn/unplugged/
+.yarn/install-state.gz
+.yarn/build-state.yml
+
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# CONSERVAR:
+# package.json
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
+
+
+# ============================================================
+# 06. DEPENDENCIAS PHP / LARAVEL
+# ============================================================
+
+/backend/vendor/
+/backend/node_modules/
+
+**/vendor/
+
+.composer/cache/
+
+composer.phar
+
+# CONSERVAR:
+# composer.json
+# composer.lock
+
+
+# ============================================================
+# 07. ANGULAR / IONIC
+# ============================================================
+
+.angular/
+/.angular/cache/
+
+/.ionic/
+
+/.nx/
+/.nx/cache/
+
+dist/
+**/dist/
+
+www/
+**/www/
+
+platforms/
+plugins/
+
+out-tsc/
+bazel-out/
+
+.sourcemaps/
+.versions/
+
+coverage/
+**/coverage/
+
+typings/
+connect.lock
+
+# Archivos generados.
+
+*.tsbuildinfo
+
+# Sass.
+
+.sass-cache/
+
+
+# ============================================================
+# 08. CAPACITOR / ANDROID
+# ============================================================
+
+# Configuración local del SDK.
+
+android/local.properties
+
+# Gradle.
+
+android/.gradle/
+android/.cxx/
+android/.externalNativeBuild/
+
+android/**/build/
+
+.gradle/
+
+# Plugins generados.
+
+android/capacitor-cordova-android-plugins/
+
+# Archivos web generados por Capacitor.
+
+android/app/src/main/assets/public/
+
+# Configuración generada por Capacitor.
+
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/app/src/main/res/xml/config.xml
+
+# Artefactos Android.
+
+*.apk
+*.aab
+*.ap_
+*.aar
+*.dex
+*.class
+*.hprof
+
+# APK locales.
+
+ /apk/
+
+
+# ============================================================
+# 09. IOS / XCODE
+# ============================================================
+
+ios/DerivedData/
+ios/**/xcuserdata/
+ios/**/Pods/
+ios/**/build/
+ios/App/output/
+
+ios/App/App/public/
+
+ios/capacitor-cordova-ios-plugins/
+
+ios/App/App/capacitor.config.json
+ios/App/App/config.xml
+
+*.ipa
+*.xcarchive
+*.dSYM
+*.dSYM.zip
+
+
+# ============================================================
+# 10. PYTHON 3.12
+# ============================================================
+
+# Entornos virtuales.
+
+.venv/
+**/.venv/
+
+venv/
+**/venv/
+
+ENV/
+env/
+
+# Caché Python.
+
+__pycache__/
+**/__pycache__/
+
+*.py[cod]
+*$py.class
+
+# Herramientas de desarrollo.
+
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+
+# Cobertura.
+
+.coverage
+.coverage.*
+htmlcov/
+
+# Builds Python.
+
+build/
+dist/
+*.egg-info/
+
+# CONSERVAR:
+# Archivos .py
+# requirements.txt
+# pyproject.toml
+# uv.lock
+# Scripts y herramientas de las skills.
+
+
+# ============================================================
+# 11. LARAVEL - ARCHIVOS GENERADOS
+# ============================================================
+
+/backend/bootstrap/cache/*.php
+
+/backend/public/build/
+/backend/public/hot
+/backend/public/storage
+
+# Caché de pruebas.
+
+backend/.phpunit.cache/
+backend/.phpunit.result.cache
+
+# Logs Laravel.
+
+backend/storage/logs/**
+!backend/storage/logs/.gitignore
+!backend/storage/logs/.gitkeep
+
+# Caché Laravel.
+
+backend/storage/framework/cache/**
+!backend/storage/framework/cache/**/.gitignore
+!backend/storage/framework/cache/**/.gitkeep
+
+backend/storage/framework/sessions/**
+!backend/storage/framework/sessions/**/.gitignore
+!backend/storage/framework/sessions/**/.gitkeep
+
+backend/storage/framework/views/**
+!backend/storage/framework/views/**/.gitignore
+!backend/storage/framework/views/**/.gitkeep
+
+backend/storage/framework/testing/**
+!backend/storage/framework/testing/**/.gitignore
+!backend/storage/framework/testing/**/.gitkeep
+
+# Archivos privados y cargas generadas.
+
+backend/storage/app/private/**
+!backend/storage/app/private/**/.gitignore
+!backend/storage/app/private/**/.gitkeep
+
+backend/storage/app/public/**
+!backend/storage/app/public/**/.gitignore
+!backend/storage/app/public/**/.gitkeep
+
+# Claves locales.
+
+backend/storage/*.key
+
+
+# ============================================================
+# 12. BASE DE DATOS Y RESPALDOS
+# ============================================================
+
+*.sqlite
+*.sqlite3
+*.db
+
+# Backups de bases de datos.
+
+*.sql.gz
+*.dump
+*.bak
+*.backup
+
+/backups/
+/backup/
+/database/backups/
+/backend/database/backups/
+
+# CONSERVAR:
+# Migraciones.
+# Scripts SQL fuente.
+# Seeders.
+# Factories.
+# Esquemas necesarios.
+
+
+# ============================================================
+# 13. LOGS Y ARCHIVOS TEMPORALES
+# ============================================================
 
 *.log
 log.txt
 
-# Build logs
-build-log.txt
-build-prod-log.txt
+npm-debug.log*
+yarn-error.log*
 
+tmp/
+temp/
+temp-aas/
 
-/.sourcemaps
-/.versions
-/coverage
+*.tmp
+*.tmp.*
+*.temp
 
-# Ionic
-/.ionic
-/www
-/platforms
-/plugins
+*.old
+*.orig
+*.rej
+*.swp
+*.swo
 
-# Compiled output
-/dist
-/tmp
-/out-tsc
-/bazel-out
+*~
 
-# Node
-/node_modules
-npm-debug.log
-yarn-error.log
+# Copias anteriores.
 
-# IDEs and editors
-.idea/
-.project
-.classpath
-.c9/
-*.launch
-.settings/
-*.sublime-project
-*.sublime-workspace
-
-# Visual Studio Code
-.vscode/*
-!.vscode/settings.json
-!.vscode/tasks.json
-!.vscode/launch.json
-!.vscode/extensions.json
-.history/*
-
-
-# Miscellaneous
-/.angular
-/.angular/cache
-.sass-cache/
-/.nx
-/.nx/cache
-/connect.lock
-/coverage
-/libpeerconnection.log
-testem.log
-/typings
-
-# System files
-.DS_Store
-Thumbs.db
-
-# --- Seguridad OCCRE: credenciales y secretos (NO subir a GitHub) ---
-backend/.env
-backend/.env.testing
-backend/.env.production
-
-# --- Archivos de respaldo y configuración innecesarios (no son parte del producto) ---
 *.backup.before-*
 package-lock.json.backup.before-*
 package.json.backup.before-*
 opencode.json.backup.before-*
 
-# --- Configuración interna de OpenCode (agente, no del proyecto) ---
-.opencode/
-opencode.json
 
-# --- Directorios temporales ---
-temp-aas/
+# ============================================================
+# 14. PRUEBAS Y REPORTES
+# ============================================================
+
+test-results/
+playwright-report/
+blob-report/
+
+.nyc_output/
+.vitest/
+
+cypress/videos/
+cypress/screenshots/
+
+*.lcov
+
+
+# ============================================================
+# 15. ARCHIVOS DE COMPILACIÓN Y DISTRIBUCIÓN
+# ============================================================
+
+build/
+release/
+artifacts/
+
+# Instaladores y ejecutables generados.
+
+*.exe
+*.msi
+*.dmg
+*.pkg
+
+# Archivos comprimidos.
+
+*.zip
+*.7z
+*.rar
+
+
+# ============================================================
+# 16. CONFIGURACIONES LOCALES Y CACHÉ
+# ============================================================
+
+.firebase/
+.cache/
+.cache-loader/
+
+**/.cache/
+
+*.cache
+
+.next/
+.nuxt/
+.turbo/
+
+libpeerconnection.log
+testem.log
+build-log.txt
+build-prod-log.txt
+
+
+# ============================================================
+# 17. ARCHIVOS DE DESPLIEGUE LOCAL
+# ============================================================
+
+.env.deploy
+.env.deploy.*
+
+deploy.local.ps1
+deploy.local.sh
+
+
+# ============================================================
+# 18. ARCHIVOS IMPORTANTES QUE DEBEN VERSIONARSE
+# ============================================================
+
+# AGENTS.md contiene instrucciones compartidas del proyecto.
+
+!AGENTS.md
+
+# Las skills de OpenCode deben versionarse.
+# Sus scripts, CSV, JSON y documentación también.
+
+# Mantener código fuente.
+# Mantener migraciones.
+# Mantener pruebas.
+# Mantener documentación.
+# Mantener configuraciones necesarias para construir OCCRE.
+#
+# No subir secretos, datos personales, bases de datos reales,
+# credenciales ni archivos generados.

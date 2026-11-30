@@ -1,6 +1,51 @@
 # Pending Work - OCCRE
 
-## FASE 1 - Seguridad (cierre pendiente)
+## SEC-02 - Allowlist de destinos (2026-11-30)
+- [x] Política pura de validación de esquema/host/puerto y detección de URLs manipuladas.
+- [x] Credenciales solo en `/api` del origen autorizado; recursos ajenos sin credenciales.
+- [x] HTTP prohibido en producción; excepciones locales solo en desarrollo.
+- [x] Override de URL desactivado en producción; validación estricta en desarrollo.
+- [x] Rechazo de redirecciones externas o a rutas no API.
+- [x] 19 pruebas focalizadas, type-check y build en verde.
+- [ ] Verificación manual en dispositivo nativo de rutas relativas `/api`.
+
+## FASE 2 - Correcciones de seguridad aplicadas (2026-11-12)
+- [x] VULN-01 `/tourism-card/search` con respuesta mínima y PII enmascarada
+- [x] VULN-02 `share-location` con credencial fuerte (staff / alta entropía / token firmado)
+- [x] VULN-04 `APP_DEBUG` neutralizado en producción vía `config/app.php`
+- [x] VULN-05 CORS sin fallback a `*`
+- [x] VULN-07 política de contraseñas fuerte (backend + frontend)
+- [x] VULN-08 `listUsers` con límite 100 y PII enmascarada para funcionario
+- [x] VULN-09 API key de Gemini en header
+- [x] VULN-10 webhook de pagos falla cerrado en producción
+- [x] VULN-16 `AuthGuard` valida expiración del JWT
+- [x] VULN-20/21 validación y anti-inyección en chatbot
+- [x] VULN-24 Swagger protegido en producción
+- [x] VULN-27/PREV-01 cabeceras de seguridad en API
+- [x] PREV-04 verificado: release Android sin tráfico claro
+- [x] Suite de seguridad: 41 pruebas / 128 aserciones en verde; 10 pruebas nuevas
+- [x] Build Angular de producción OK
+
+## FASE 2 - Planes preparados (2026-11-12, sin aplicar)
+- [x] Plan detallado de migración JWT→cookies: `docs/security-audit/17-plan-migracion-jwt-cookies.md` (híbrido cookies web + Bearer nativo, flag `AUTH_COOKIE_MODE`, CSRF, 5 fases con rollback)
+- [x] Plan de remediación de dependencias: `docs/security-audit/18-plan-remediacion-dependencias.md` (Composer dirigido a 7.4.23/1.84.1; Angular 20.3.x + Capacitor 8.4.3 + `npm audit fix`)
+
+## FASE 2 - Pendiente de autorización (no ejecutar sin aprobación)
+- [ ] VULN-03 JWT en cookies HttpOnly (plan de migración + CSRF + Capacitor/PWA)
+- [ ] VULN-06 reducir `JWT_TTL` (7 días → 60–120 min) usando `refresh`
+- [ ] VULN-011 bloqueo/backoff por fuerza bruta en login
+- [ ] VULN-012 caché compartida (Redis/DB) para revocación JWT multi-instancia
+- [ ] VULN-014 confirmación por correo en `changeEmail`
+- [ ] VULN-015 TLS para MySQL
+- [ ] VULN-018 límite de sesiones concurrentes
+- [ ] VULN-019 logout global (invalidar todos los tokens)
+- [ ] VULN-023 mover `laravel/tinker` a `require-dev`
+- [ ] VULN-028 validación MIME real de archivos subidos
+- [ ] VULN-029 `composer update` dirigido (8 advisories / 5 paquetes)
+- [ ] VULN-030 `npm audit fix` dirigido (20 vulnerabilidades)
+- [ ] Acciones operativas de despliegue: `APP_ENV=production`, `APP_DEBUG=false`, `FRONTEND_URL` real, `PAYMENT_WEBHOOK_SECRET` fuerte, `GEMINI_API_KEY` real
+
+## FASE 1 - Seguridad (cierre)
 - [ ] Autorizar reducción de `JWT_TTL` (hoy 7 días); `refresh`/`logout` ya implementados.
 - [ ] Para despliegue multi-instancia, usar caché compartida (Redis/DB) para la revocación JWT.
 - [ ] QR legacy de constancias: se acepta solo con datos coincidentes y trámite aprobado/finalizado; revisar si se desea exigir firma en todos los QR futuros.
@@ -51,3 +96,9 @@
 - [x] Automatización (script PowerShell, configurador Programador de Tareas)
 - [x] Pruebas de seguridad (backups fuera de Git/público, scripts sin secretos, 31 tests en verde)
 - [ ] Activar variable de entorno OCCRE_BACKUP_PASSWORD y tarea programada (requiere acción del usuario)
+
+## FASE 10 — Reconstrucción de Engines (COMPLETADA 2026-11-30)
+- [x] Eliminación de `.opencode/superpowers/`, `.opencode/external/` y skills obsoletas o fusionadas
+- [x] Creación de 23 skills OCCRE con formato nativo y validación estructural 23/23
+- [x] `AGENTS.md` reescrito e índice `.opencode/skills/README.md`
+- [ ] Opcional: versionar `.opencode/` retirando su entrada en `.gitignore` (requiere autorización)

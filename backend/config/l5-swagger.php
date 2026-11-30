@@ -65,10 +65,12 @@ return [
              * Middleware allows to prevent unexpected access to API documentation
              */
             'middleware' => [
-                'api' => [],
-                'asset' => [],
-                'docs' => [],
-                'oauth2_callback' => [],
+                // La documentación de la API solo queda protegida en producción.
+                // En local se mantiene accesible para desarrollo.
+                'api' => env('APP_ENV') === 'production' ? ['auth:api', 'role:admin'] : [],
+                'asset' => env('APP_ENV') === 'production' ? ['auth:api', 'role:admin'] : [],
+                'docs' => env('APP_ENV') === 'production' ? ['auth:api', 'role:admin'] : [],
+                'oauth2_callback' => env('APP_ENV') === 'production' ? ['auth:api', 'role:admin'] : [],
             ],
 
             /*

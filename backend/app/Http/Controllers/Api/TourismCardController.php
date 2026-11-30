@@ -431,24 +431,47 @@ class TourismCardController extends Controller
     public function searchCard(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'code' => ['required', 'string'],
-            'document_number' => ['required', 'string'],
+            'code' => ['required', 'string', 'max:64'],
+            'document_number' => ['required', 'string', 'max:50'],
         ]);
 
         $card = TouristCard::where('code', $data['code'])
             ->where('document_number', $data['document_number'])
-            ->first([
-                'code', 'first_name', 'last_name', 'document_type', 'document_number',
-                'nationality', 'entry_date', 'return_date', 'lodging_name', 'lodging_sector',
-                'amount', 'currency', 'payment_status', 'card_status', 'qr_code', 'receipt_url',
-                'created_at',
-            ]);
+            ->first();
 
         if (! $card) {
-            return response()->json(['error' => 'No se encontró registro con esos datos'], 404);
+            return response()
+                ->json(['error' => 'No se encontró registro con esos datos'], 404)
+                ->header('Cache-Control', 'no-store, private');
         }
 
-        return response()->json($card);
+        // Acceso completo solo con una credencial fuerte: staff autenticado,
+        // código de alta entropía o token firmado. Los códigos antiguos son
+        // enumerables y solo devuelven datos enmascarados.
+        $fullAccess = $this->requestingStaff($request)
+            || $this->isHighEntropyCode($card->code)
+            || $this->hasValidReceiptToken($request->query('token'), $card);
+
+        // Respuesta mínima: solo lo necesario para identificar la tarjeta.
+        // Nunca se devuelven contactos, alojamiento, QR ni rutas de PDF.
+        $payload = [
+            'code' => $card->code,
+            'first_name' => $fullAccess ? $card->first_name : $this->maskName($card->first_name),
+            'last_name' => $fullAccess ? $card->last_name : $this->maskName($card->last_name),
+            'document_type' => $card->document_type,
+            'document_number' => $fullAccess ? $card->document_number : $this->maskTail($card->document_number),
+            'entry_date' => $card->entry_date?->toDateString(),
+            'return_date' => $card->return_date?->toDateString(),
+            'amount' => $card->amount,
+            'currency' => $card->currency,
+            'payment_status' => $card->payment_status,
+            'card_status' => $card->card_status,
+            'pii_masked' => ! $fullAccess,
+        ];
+
+        return response()
+            ->json($payload)
+            ->header('Cache-Control', 'no-store, private');
     }
 
     #[OA\Get(
@@ -660,6 +683,20 @@ class TourismCardController extends Controller
         $card = TouristCard::where('code', $code)->first();
         if (! $card) {
             return response()->json(['error' => 'Solicitud no encontrada'], 404);
+        }
+
+        // Solo puede registrar ubicación quien acredite acceso a la tarjeta:
+        // staff autenticado, código de alta entropía o token firmado. Los
+        // códigos antiguos enumerables ya no permiten inyectar ubicaciones.
+        $canShare = $this->requestingStaff($request)
+            || $this->isHighEntropyCode($card->code)
+            || $this->hasValidReceiptToken($request->query('token'), $card);
+
+        if (! $canShare) {
+            return response()->json(
+                ['error' => 'No autorizado para registrar la ubicación de esta tarjeta'],
+                403
+            );
         }
 
         TouristLocationEvent::create([

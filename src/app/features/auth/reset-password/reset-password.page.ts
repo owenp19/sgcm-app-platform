@@ -58,7 +58,9 @@ export class ResetPasswordPage implements OnInit {
   }
 
   public get isPasswordValid(): boolean {
-    return this.password.length >= 6;
+    return this.password.length >= 8 &&
+      /[A-Za-z]/.test(this.password) &&
+      /\d/.test(this.password);
   }
 
   public get isStrongPassword(): boolean {
@@ -75,7 +77,7 @@ export class ResetPasswordPage implements OnInit {
 
   public get strength(): number {
     let score = 0;
-    if (this.password.length >= 6) score += 1;
+    if (this.password.length >= 8) score += 1;
     if (this.password.length >= 10) score += 1;
     if (/\d/.test(this.password)) score += 1;
     if (/[A-Za-z]/.test(this.password) && /[^A-Za-z0-9]/.test(this.password)) score += 1;

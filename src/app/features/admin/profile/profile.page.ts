@@ -87,7 +87,9 @@ export class AdminProfilePage implements OnInit {
   get isPasswordFormValid(): boolean {
     return (
       this.passwordForm.currentPassword.length > 0 &&
-      this.passwordForm.newPassword.length >= 6 &&
+      this.passwordForm.newPassword.length >= 8 &&
+      /[A-Za-z]/.test(this.passwordForm.newPassword) &&
+      /\d/.test(this.passwordForm.newPassword) &&
       this.passwordForm.newPassword === this.passwordForm.confirmPassword
     );
   }
