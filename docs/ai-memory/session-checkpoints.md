@@ -86,4 +86,5 @@
 - Validación: 23/23 estructura PASS; descubrimiento nativo PASS; sin referencias a entornos externos en skills ni `AGENTS.md`.
 - `.opencode/` está gitignored: cambios locales, sin commits ni push.
 - 2026-11-30: `AGENTS.md` incorpora regla prioritaria de invocación obligatoria de `occre-super-token-saver` antes de cualquier solicitud; ID real descubierto en `.opencode/skills/`, invocación nativa exitosa y configuración sin reglas denegatorias.
+- 2026-11-30: primer push autorizado a GitHub: commit `4c15699` con 148 archivos en `origin/main`. GitHub notifica que el repositorio se movió a `https://github.com/owenp19/sgcm-app-platform.git`; el remoto local sigue apuntando a la URL antigua (redirige correctamente).
 
