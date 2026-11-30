@@ -8,7 +8,9 @@ use App\Models\RequestDocument;
 use App\Models\Role;
 use App\Models\ServiceRequest;
 use App\Models\User;
+use Database\Seeders\UserSeeder;
 use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 use Tymon\JWTAuth\Facades\JWTAuth;
 
 class AuthorizationSecurityTest extends SecurityTestCase
@@ -194,5 +196,107 @@ class AuthorizationSecurityTest extends SecurityTestCase
             'user_id' => $citizen->id,
             'status' => 'pendiente',
         ]);
+    }
+
+    public function test_funcionario_no_puede_otorgar_roles_privilegiados_a_otro_usuario(): void
+    {
+        $funcionario = $this->makeUser('funcionario-promotor@test.local', ['funcionario']);
+        $target = $this->makeUser('promovido@test.local');
+        Role::firstOrCreate(['name' => 'admin']);
+
+        $this->withHeaders($this->bearer($funcionario))
+            ->putJson("/api/auth/users/{$target->id}/roles", ['roles' => ['admin', 'funcionario']])
+            ->assertStatus(403);
+
+        $this->assertFalse($target->roles()->where('name', 'admin')->exists());
+        $this->assertFalse($target->roles()->where('name', 'funcionario')->exists());
+    }
+
+    public function test_funcionario_no_puede_modificar_sus_propios_roles(): void
+    {
+        $funcionario = $this->makeUser('funcionario-propio@test.local', ['funcionario']);
+        Role::firstOrCreate(['name' => 'ciudadano']);
+
+        $this->withHeaders($this->bearer($funcionario))
+            ->putJson("/api/auth/users/{$funcionario->id}/roles", ['roles' => ['ciudadano']])
+            ->assertStatus(403);
+
+        $this->assertTrue($funcionario->roles()->where('name', 'funcionario')->exists());
+        $this->assertFalse($funcionario->roles()->where('name', 'ciudadano')->exists());
+    }
+
+    public function test_admin_no_puede_modificar_sus_propios_roles(): void
+    {
+        $admin = $this->makeUser('admin-propio@test.local', ['admin']);
+        Role::firstOrCreate(['name' => 'ciudadano']);
+
+        $this->withHeaders($this->bearer($admin))
+            ->putJson("/api/auth/users/{$admin->id}/roles", ['roles' => ['ciudadano']])
+            ->assertStatus(403);
+
+        $this->assertTrue($admin->roles()->where('name', 'admin')->exists());
+    }
+
+    public function test_no_se_puede_degradar_la_ultima_cuenta_admin(): void
+    {
+        $admin = $this->makeUser('ultimo-admin@test.local', ['admin']);
+        Role::firstOrCreate(['name' => 'ciudadano']);
+
+        $this->withHeaders($this->bearer($admin))
+            ->putJson("/api/auth/users/{$admin->id}/roles", ['roles' => ['ciudadano']])
+            ->assertStatus(403);
+
+        $this->assertTrue($admin->roles()->where('name', 'admin')->exists());
+    }
+
+    public function test_seeder_no_crea_cuentas_demo_en_produccion(): void
+    {
+        config()->set('seeding.demo.enabled', true);
+        config()->set('seeding.demo.environments', ['production']);
+        config()->set('seeding.demo.ciudadano.email', 'demo-produccion@test.local');
+        config()->set('seeding.demo.ciudadano.password', 'DemoPass123!');
+        config()->set('seeding.demo.funcionario.email', 'demo-func-produccion@test.local');
+        config()->set('seeding.demo.funcionario.password', 'DemoPass123!');
+
+        $this->seed(UserSeeder::class);
+
+        $this->assertDatabaseMissing('users', ['email' => 'demo-produccion@test.local']);
+        $this->assertDatabaseMissing('users', ['email' => 'demo-func-produccion@test.local']);
+    }
+
+    public function test_seeder_exige_credenciales_fuertes(): void
+    {
+        config()->set('seeding.demo.enabled', true);
+        config()->set('seeding.demo.environments', ['testing']);
+        config()->set('seeding.demo.ciudadano.email', 'demo-debil@test.local');
+        config()->set('seeding.demo.ciudadano.password', '1234567');
+        config()->set('seeding.demo.funcionario.email', 'demo-fuerte@test.local');
+        config()->set('seeding.demo.funcionario.password', 'DemoPass123!');
+
+        $this->expectException(RuntimeException::class);
+
+        $this->seed(UserSeeder::class);
+    }
+
+    public function test_seeder_no_sobrescribe_roles_existentes(): void
+    {
+        $existing = $this->makeUser('demo-existente@test.local', ['admin']);
+        Role::firstOrCreate(['name' => 'funcionario']);
+        $originalHash = $existing->fresh()->password;
+
+        config()->set('seeding.demo.enabled', true);
+        config()->set('seeding.demo.environments', ['testing']);
+        config()->set('seeding.demo.ciudadano.email', $existing->email);
+        config()->set('seeding.demo.ciudadano.password', 'DemoPass123!');
+        config()->set('seeding.demo.funcionario.email', 'demo-nuevo-funcionario@test.local');
+        config()->set('seeding.demo.funcionario.password', 'DemoPass123!');
+
+        $this->seed(UserSeeder::class);
+
+        $existing->refresh();
+        $this->assertSame($originalHash, $existing->password);
+        $this->assertTrue($existing->hasRole('admin'));
+        $this->assertFalse($existing->hasRole('ciudadano'));
+        $this->assertFalse($existing->hasRole('funcionario'));
     }
 }

@@ -160,7 +160,7 @@ export class RegisterPage {
       );
 
       if (res) {
-        this.authService.saveSession(res.token, res.user);
+        await this.authService.saveSession(res.user, res.token);
         await this.navCtrl.navigateRoot('/home');
       }
     } catch (error: any) {

@@ -28,6 +28,31 @@ class JwtSessionSecurityTest extends SecurityTestCase
         return JWTAuth::fromUser($user);
     }
 
+    /** @return array<string, string> */
+    private function nativeHeaders(): array
+    {
+        return ['X-OCCRE-Client' => 'native'];
+    }
+
+    public function test_login_nativo_devuelve_jwt_y_no_establece_cookie(): void
+    {
+        $user = $this->makeUser('native-login@test.local');
+
+        $response = $this->withHeaders($this->nativeHeaders())
+            ->postJson('/api/auth/login', [
+                'email' => $user->email,
+                'password' => 'Secret123!',
+            ])
+            ->assertOk()
+            ->assertJsonStructure(['token', 'message', 'user' => ['id', 'email', 'roles']]);
+
+        $this->assertNotEmpty($response->json('token'));
+        $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
+
+        $cookies = collect($response->headers->getCookies())->keyBy(fn ($cookie) => $cookie->getName());
+        $this->assertEmpty($cookies->get('occre_session')?->getValue());
+    }
+
     public function test_logout_invalida_el_token_actual(): void
     {
         $user = $this->makeUser('logout@test.local');
@@ -47,13 +72,17 @@ class JwtSessionSecurityTest extends SecurityTestCase
         $user = $this->makeUser('refresh@test.local');
         $token = $this->tokenFor($user);
 
-        $response = $this->withHeaders(['Authorization' => "Bearer {$token}"])
+        $response = $this->withHeaders($this->nativeHeaders() + ['Authorization' => "Bearer {$token}"])
             ->postJson('/api/auth/refresh')
             ->assertOk()
             ->assertJsonStructure(['token', 'token_type', 'expires_in']);
 
         $newToken = $response->json('token');
+        $this->assertNotEmpty($newToken);
         $this->assertNotSame($token, $newToken);
+
+        $cookies = collect($response->headers->getCookies())->keyBy(fn ($cookie) => $cookie->getName());
+        $this->assertEmpty($cookies->get('occre_session')?->getValue());
 
         $this->withHeaders(['Authorization' => "Bearer {$newToken}"])
             ->getJson('/api/auth/profile')

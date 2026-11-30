@@ -67,7 +67,7 @@ export class AdminLoginComponent {
         this.errorMessage = 'Acceso denegado. Esta plataforma es exclusiva para funcionarios de OCCRE.';
         return;
       }
-      await this.authService.saveSession(res.token, res.user);
+      await this.authService.saveSession(res.user, res.token);
       await this.navCtrl.navigateRoot('/admin/dashboard');
     } catch (error: any) {
       this.errorMessage = error.error?.error || 'Error al iniciar sesión. Verifica tus credenciales.';

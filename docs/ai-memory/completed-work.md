@@ -22,3 +22,7 @@
 - [x] Sistema de Backups y Recuperación OCCRE: documentación (docs/backups/01-05), scripts (scripts/backup/backup-completo.ps1, verificar-integridad.ps1, configurar-tarea-programada.ps1), guía (scripts/restore/leeme-recuperacion.md), prueba de restauración exitosa en BD temporal, 31 pruebas de seguridad en verde
 - [x] SEC-02: allowlist de destinos de API, bloqueo de HTTP en producción, override de URL desactivado en producción, validación de redirecciones y 19 pruebas focalizadas en verde
 - [x] Reconstrucción del entorno `.opencode`: 23 skills nativas, catálogo, `AGENTS.md` OpenCode-exclusivo y eliminación de engines/skills obsoletas
+- [x] Autorización de roles centralizada en `UserPolicy`: solo admin, sin auto-modificación y con protección de la última cuenta admin
+- [x] Seeders seguros: demo solo con opt-in en local/testing, credenciales fuertes explícitas y sin sobrescritura de cuentas/roles; 7 pruebas nuevas en verde
+- [x] Autenticación híbrida: web sin JWT en JSON ni storage, nativo Bearer en SecureStorage, refresh adaptado, CSRF y `Cache-Control: no-store`; 12 pruebas de sesión en verde
+- [x] Almacenamiento offline seguro: SW sin caché general de API, caché privada por usuario, cola idempotente sin credenciales replayada por HttpClient, orden de interceptores corregido y cuarentena en cierre/cambio de cuenta; 13 pruebas en verde

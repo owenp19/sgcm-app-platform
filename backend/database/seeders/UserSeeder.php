@@ -6,52 +6,81 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 
 class UserSeeder extends Seeder
 {
+    /**
+     * Datos de demostración: solo local/testing, con opt-in explícito y
+     * contraseñas fuertes. Nunca sobrescribe cuentas ni roles existentes.
+     */
     public function run(): void
     {
-        // Usuario de prueba — login desde /login (SOLO app, rol ciudadano).
-        // Por separacion de roles NO puede entrar al panel /admin (solo funcionario/admin).
-        $usuario = User::firstOrCreate(
-            ['email' => env('SEED_EMAIL', 'owen@sgcm.app')],
+        if (! config('seeding.demo.enabled') || ! app()->environment(config('seeding.demo.environments', []))) {
+            return;
+        }
+
+        $this->createDemoUser($this->credentials('ciudadano'), 'ciudadano');
+        $this->createDemoUser($this->credentials('funcionario'), 'funcionario');
+    }
+
+    /**
+     * @return array{email: string, first_name: string, last_name: string, password: string}
+     */
+    private function credentials(string $key): array
+    {
+        $data = config("seeding.demo.{$key}", []);
+        $email = $data['email'] ?? null;
+        $password = $data['password'] ?? null;
+
+        if (! is_string($email) || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            throw new RuntimeException("Falta un correo válido para el usuario demo {$key}.");
+        }
+
+        if (! is_string($password) || ! $this->isStrong($password)) {
+            throw new RuntimeException("La contraseña configurada para el usuario demo {$key} no cumple los requisitos de seguridad.");
+        }
+
+        return [
+            'email' => $email,
+            'first_name' => $data['first_name'] ?? 'Demo',
+            'last_name' => $data['last_name'] ?? 'Usuario',
+            'password' => $password,
+        ];
+    }
+
+    private function isStrong(string $password): bool
+    {
+        return strlen($password) >= 12
+            && preg_match('/[a-z]/', $password) === 1
+            && preg_match('/[A-Z]/', $password) === 1
+            && preg_match('/\d/', $password) === 1
+            && preg_match('/[^A-Za-z0-9]/', $password) === 1;
+    }
+
+    /**
+     * @param array{email: string, first_name: string, last_name: string, password: string} $credentials
+     */
+    private function createDemoUser(array $credentials, string $roleName): void
+    {
+        // firstOrCreate no modifica la contraseña de una cuenta existente.
+        $user = User::firstOrCreate(
+            ['email' => $credentials['email']],
             [
-                'first_name' => env('SEED_FIRST_NAME', 'Owen'),
-                'last_name' => env('SEED_LAST_NAME', 'SGCM'),
-                'password' => Hash::make(env('SEED_PASSWORD', '1234567')),
+                'first_name' => $credentials['first_name'],
+                'last_name' => $credentials['last_name'],
+                'password' => Hash::make($credentials['password']),
             ]
         );
-        $usuario->roles()->sync([DB::table('roles')->where('name', 'ciudadano')->value('id')]);
 
-        // Funcionario de prueba — login desde /admin/login (rol funcionario).
-        // Tiene potestad de gestionar usuarios del panel (lista y cambiar roles).
-        $funcionario = User::firstOrCreate(
-            ['email' => env('SEED_FUNCIONARIO_EMAIL', 'funcionario@sgcm.app')],
-            [
-                'first_name' => env('SEED_FUNCIONARIO_FIRST_NAME', 'Owen'),
-                'last_name' => env('SEED_FUNCIONARIO_LAST_NAME', 'Suárez'),
-                'password' => Hash::make(env('SEED_FUNCIONARIO_PASSWORD', '1234567')),
-            ]
-        );
-        $funcionario->roles()->sync([DB::table('roles')->where('name', 'funcionario')->value('id')]);
+        if (! $user->wasRecentlyCreated) {
+            return; // No tocar roles ni datos de cuentas preexistentes.
+        }
 
-        // Notificaciones de ejemplo para el usuario de prueba (solo si no tiene)
-        if (! DB::table('notifications')->where('user_id', $usuario->id)->exists()) {
-            $samples = [
-                ['title' => 'Trámite actualizado', 'description' => 'Tu solicitud de tarjeta de residencia ha sido aprobada.', 'type' => 'success'],
-                ['title' => 'Documentos requeridos', 'description' => 'Tu trámite de duplicado requiere documentos adicionales.', 'type' => 'alert'],
-                ['title' => 'Recordatorio de cita', 'description' => 'Tienes una cita programada para el próximo 30 de mayo.', 'type' => 'info'],
-                ['title' => 'Pago confirmado', 'description' => 'El pago de tu tarjeta de turismo ha sido recibido.', 'type' => 'success'],
-                ['title' => 'Cambio en horarios', 'description' => 'La SGCM informa que el horario de atención se modificará en junio.', 'type' => 'alert'],
-            ];
+        $roleId = DB::table('roles')->where('name', $roleName)->value('id');
 
-            foreach ($samples as $sample) {
-                DB::table('notifications')->insert($sample + [
-                    'user_id' => $usuario->id,
-                    'read' => 0,
-                    'created_at' => now(),
-                ]);
-            }
+        if ($roleId !== null) {
+            $user->roles()->attach($roleId);
         }
     }
 }

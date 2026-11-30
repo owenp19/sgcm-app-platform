@@ -10,12 +10,16 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             RoleSeeder::class,
-            UserSeeder::class,
             ProcedureSeeder::class,
             AppointmentServiceSeeder::class,
             OfficeSeeder::class,
             TourismTariffSeeder::class,
             PopulationZoneSeeder::class,
         ]);
+
+        // Los usuarios de demostración nunca se crean automáticamente en producción.
+        if (config('seeding.demo.enabled') && app()->environment(config('seeding.demo.environments', []))) {
+            $this->call(UserSeeder::class);
+        }
     }
 }

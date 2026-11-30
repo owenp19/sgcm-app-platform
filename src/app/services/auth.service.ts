@@ -3,9 +3,14 @@ import { HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
 import { Capacitor } from '@capacitor/core';
 import { SecureStorageService } from './secure-storage.service';
+import { OfflineService } from './offline.service';
+import { identityOf } from '../core/security/offline-policy';
 import { ApiConfigService } from './api-config.service';
 import { firstValueFrom } from 'rxjs';
-import { tap } from 'rxjs/operators';
+import { switchMap, tap } from 'rxjs/operators';
+
+export const NATIVE_CLIENT_HEADER = 'X-OCCRE-Client';
+export const NATIVE_CLIENT_VALUE = 'native';
 
 export interface User {
   id: number;
@@ -21,7 +26,7 @@ export interface User {
 
 interface AuthResponse {
   message: string;
-  token: string;
+  token?: string; // Solo cliente nativo; la web usa cookie HttpOnly.
   user: User;
 }
 
@@ -34,6 +39,7 @@ export class AuthService {
     private readonly http: HttpClient,
     private readonly router: Router,
     private readonly secureStorage: SecureStorageService,
+    private readonly offline: OfflineService,
     private readonly apiConfig: ApiConfigService,
   ) {
     void this.secureStorage.purgeLegacyStorage();
@@ -129,21 +135,48 @@ export class AuthService {
     return this.http.post<AuthResponse>(`${this.apiUrl}/register`, data);
   }
 
-  async saveSession(token: string, user: User): Promise<void> {
-    await this.secureStorage.saveToken(token);
+  async saveSession(user: User, token?: string | null): Promise<void> {
+    await this.secureStorage.ready;
+
+    const previousUser = this.getUser();
+    const previousIdentity = identityOf(previousUser);
+    const nextIdentity = identityOf(user);
+    if (previousIdentity && previousIdentity !== nextIdentity) {
+      // Cambio de cuenta: los datos privados de la identidad anterior quedan
+      // aislados antes de asociar cualquier caché al nuevo usuario.
+      await this.offline.quarantinePrivateData(previousIdentity);
+    }
+
+    if (Capacitor.isNativePlatform()) {
+      if (!token) {
+        throw new Error('La sesión nativa requiere un token JWT');
+      }
+      await this.secureStorage.saveToken(token);
+    } else {
+      this.secureStorage.markWebSessionActive();
+    }
+
     await this.secureStorage.saveUserJson(JSON.stringify(user));
-    this.secureStorage.markWebSessionActive();
   }
 
   refreshSession() {
-    return this.http.post<{ token: string }>(`${this.apiUrl}/refresh`, {}).pipe(
-      tap((response) => {
-        void this.secureStorage.saveToken(response.token);
+    return this.http.post<{ token?: string }>(`${this.apiUrl}/refresh`, {}).pipe(
+      switchMap(async (response) => {
+        if (Capacitor.isNativePlatform()) {
+          if (!response.token) {
+            throw new Error('Renovación nativa sin token JWT');
+          }
+          await this.secureStorage.saveToken(response.token);
+        }
+        return response;
       }),
     );
   }
 
   async clearLocalSession(): Promise<void> {
+    // Cierre de sesión, expiración, sesión inválida o revocación: se aísla la
+    // caché privada y se pone en cuarentena la cola sin borrar operaciones.
+    await this.offline.quarantinePrivateData();
     await this.secureStorage.clearSession();
   }
 

@@ -88,3 +88,30 @@
 - 2026-11-30: `AGENTS.md` incorpora regla prioritaria de invocación obligatoria de `occre-super-token-saver` antes de cualquier solicitud; ID real descubierto en `.opencode/skills/`, invocación nativa exitosa y configuración sin reglas denegatorias.
 - 2026-11-30: primer push autorizado a GitHub: commit `4c15699` con 148 archivos en `origin/main`. GitHub notifica que el repositorio se movió a `https://github.com/owenp19/sgcm-app-platform.git`; el remoto local sigue apuntando a la URL antigua (redirige correctamente).
 
+## Checkpoint 2026-11-30 (Autorización de roles y seeders)
+- Skills activadas: `occre-super-token-saver`, `occre-senior-code-engineering`, `occre-security-baseline`, `occre-api-security`, `occre-laravel-engineering`, `occre-testing-quality`.
+- `UserPolicy` registrada en `AppServiceProvider`; `updateUserRoles` usa `Gate::authorize` y la ruta quedó restringida a `role:admin`.
+- Prohibida auto-modificación de roles y degradación de la última cuenta admin; funcionarios no pueden otorgar roles privilegiados.
+- `UserSeeder` exige `OCCRE_SEED_DEMO_USERS=true`, entorno local/testing y credenciales fuertes; usa `firstOrCreate` sin `sync()` y no toca cuentas existentes. `DatabaseSeeder` solo invoca el seeder demo cuando el entorno lo permite.
+- Archivos: `backend/app/Policies/UserPolicy.php`, `backend/config/seeding.php`, `backend/app/Providers/AppServiceProvider.php`, `backend/app/Http/Controllers/Api/AuthController.php`, `backend/routes/api.php`, `backend/database/seeders/{DatabaseSeeder,UserSeeder}.php`, `backend/tests/Feature/Security/AuthorizationSecurityTest.php`.
+- Verificación: `php -l` en 8 archivos OK; prueba focal 15/15 (31 aserciones); suite `tests/Feature/Security` 53/53 (162 aserciones). Sin migraciones, seeders en producción ni secretos en memoria.
+
+## Checkpoint 2026-11-30 (Autenticación híbrida web/nativa)
+- Skills activadas: `occre-super-token-saver`, `occre-senior-code-engineering`, `occre-security-baseline`, `occre-api-security`, `occre-angular-engineering`, `occre-mobile-security`, `occre-testing-quality`.
+- Backend: `authResponse()` devuelve JWT solo con `X-OCCRE-Client: native`; web recibe solo cookie HttpOnly/Secure/SameSite=Lax, CSRF y `Cache-Control: no-store`; nativo no recibe cookies de sesión.
+- Frontend: interceptor añade el header nativo y mantiene Bearer; `saveSession(user, token?)` no guarda JWT en web; `refreshSession()` espera el token antes de reintentar en nativo y `refreshOnce()` ya no lo exige en web.
+- CORS permite `X-OCCRE-Client`. Todos los call sites de `saveSession()` usan el nuevo orden de argumentos.
+- Archivos: `AuthController.php`, `config/cors.php`, `auth.service.ts`, `auth.interceptor.ts`, componentes de login/registro/perfil y las dos pruebas de sesión.
+- Verificación: `php -l` OK; `tsc --noEmit` OK; pruebas de sesión 12/12 (57 aserciones); suite `tests/Feature/Security` 56/56 (189 aserciones); `npm run build` OK. El archivo legacy `jwt_security_test.php` no es descubierto por PHPUnit y no se modificó.
+
+## Checkpoint 2026-11-30 (Almacenamiento offline y privacidad)
+- Skills activadas: `occre-super-token-saver`, `occre-senior-code-engineering`, `occre-security-baseline`, `occre-mobile-security`, `occre-ionic-mobile-ux`, `occre-testing-quality`.
+- `ngsw-config.json`: eliminado el grupo `api` comodín; conservados `app`/`assets`; nuevo grupo `public-api` con 7 URLs públicas explícitas y estrategia `freshness`.
+- `offline-policy.ts` centraliza la política pura: endpoints públicos, denylist sensible, queueable solo PUT/PATCH explícitos, claves por identidad y dedupe. Sin `Buffer` para funcionar en navegador y Node.
+- `OfflineService`: claves privadas `occre_private_cache_u{id}_*`, cola `occre_offline_queue_u{id}` y cuarentena `occre_offline_quarantine_u{id}`; sin `fetch`, sin Authorization; TTL 10 min; `clearCache()` delegado a cuarentena.
+- `OfflineSyncService` replaya por `HttpClient` con `X-OCCRE-Offline-Replay` y guardia de concurrencia; `ConnectivityWatcherService` es el único reaccionante a red y se arranca por `APP_INITIALIZER`.
+- `NetworkService` ya no inyecta `OfflineService`; `CacheInterceptor` se registra antes que `NetworkInterceptor` y marca el replay para no duplicar encolados.
+- `AuthService.clearLocalSession()` y `saveSession()` (cambio de cuenta) llaman a `quarantinePrivateData()`: se borra caché privada y se conserva la cola en cuarentena, con aviso en consola.
+- Archivos nuevos: `offline-policy.ts`, `offline-sync.service.ts`, `connectivity-watcher.service.ts`, `tests/security/offline-policy.test.mjs`. Modificados: `ngsw-config.json`, `offline.service.ts`, `cache.interceptor.ts`, `network.interceptor.ts`, `network.service.ts`, `auth.service.ts`, `app.module.ts`, `package.json`.
+- Verificación: `tsc --noEmit` OK; `npm run test:offline` 13/13; `npm run test:security` 19/19; PHPUnit `tests/Feature/Security` 56/56 (189 aserciones); `npm run build` OK. Sin migraciones ni secretos.
+

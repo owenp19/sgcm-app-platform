@@ -129,7 +129,7 @@ export class LoginComponent implements OnInit {
 
     this.loadingService.show();
     try {
-      this.authService.saveSession(token, JSON.parse(userJson));
+      await this.authService.saveSession(JSON.parse(userJson), token);
       await this.navCtrl.navigateRoot('/home');
     } finally {
       this.loadingService.hide();
@@ -171,7 +171,7 @@ export class LoginComponent implements OnInit {
 
       const res = await firstValueFrom(this.authService.login(this.email, this.password));
       if (res) {
-        await this.authService.saveSession(res.token, res.user);
+        await this.authService.saveSession(res.user, res.token);
 
         if (Capacitor.isNativePlatform() && await this.biometricService.isAvailable()) {
           const alreadyEnabled = await this.secureStorage.isBiometricEnabled();

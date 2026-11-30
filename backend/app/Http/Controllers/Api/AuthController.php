@@ -12,6 +12,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -62,7 +63,7 @@ class AuthController extends Controller
         // Doble submit: el cliente guarda este valor y lo devuelve en X-CSRF-Token.
         $response->headers->set('X-CSRF-Token', $csrf);
 
-        return $response;
+        return $this->noStore($response);
     }
 
     private function withoutSessionCookies(JsonResponse $response): JsonResponse
@@ -70,7 +71,45 @@ class AuthController extends Controller
         $response->withCookie(Cookie::forget(SessionCookieBridge::COOKIE, '/', null, true, true, false, 'lax'));
         $response->withCookie(Cookie::forget(SessionCookieBridge::CSRF_COOKIE, '/', null, true, false, false, 'lax'));
 
+        return $this->noStore($response);
+    }
+
+    private function noStore(JsonResponse $response): JsonResponse
+    {
+        $response->headers->set('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
+        $response->headers->set('Pragma', 'no-cache');
+
         return $response;
+    }
+
+    /**
+     * El cliente nativo solicita explícitamente el contrato Bearer mediante
+     * X-OCCRE-Client: native. La web nunca envía ese header: su sesión vive
+     * únicamente en la cookie HttpOnly.
+     */
+    private function isNativeClient(Request $request): bool
+    {
+        if (strtolower((string) $request->header('X-OCCRE-Client')) !== 'native') {
+            return false;
+        }
+
+        // Un navegador con sesión web no puede suplantar al cliente nativo:
+        // la cookie HttpOnly se envía automáticamente y aquí se rechaza.
+        return ! $request->cookies->has(SessionCookieBridge::COOKIE);
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private function authResponse(Request $request, string $token, array $payload, int $status = 200): JsonResponse
+    {
+        if (! $this->isNativeClient($request)) {
+            return $this->withSessionCookies(response()->json($payload, $status), $token, $request);
+        }
+
+        $payload['token'] = $token;
+
+        return $this->withoutSessionCookies(response()->json($payload, $status));
     }
 
     private function rolesOf(User $user): array
@@ -163,9 +202,8 @@ class AuthController extends Controller
 
         AuditLog::record($user->id, 'register', 'user', $user->id, ['email' => $user->email]);
 
-        $response = response()->json([
+        return $this->authResponse($request, $token, [
             'message' => 'Usuario registrado exitosamente',
-            'token' => $token,
             'user' => [
                 'id' => $user->id,
                 'firstName' => $user->first_name,
@@ -178,13 +216,11 @@ class AuthController extends Controller
                 'roles' => ['ciudadano'],
             ],
         ], 201);
-
-        return $this->withSessionCookies($response, $token, $request);
     }
 
     #[OA\Post(
         path: '/auth/login',
-        summary: 'Iniciar sesión y obtener token JWT',
+        summary: 'Iniciar sesión: cookie HttpOnly en web, JWT en cliente nativo',
         tags: ['Auth'],
         requestBody: new OA\RequestBody(
             required: true,
@@ -203,7 +239,7 @@ class AuthController extends Controller
                 content: new OA\JsonContent(
                     properties: [
                         new OA\Property(property: 'message', type: 'string'),
-                        new OA\Property(property: 'token', type: 'string'),
+                        new OA\Property(property: 'token', type: 'string', description: 'Solo cliente nativo (X-OCCRE-Client: native)'),
                         new OA\Property(property: 'user', type: 'object'),
                     ]
                 )
@@ -223,16 +259,15 @@ class AuthController extends Controller
         $user = User::with('roles')->where('email', $credentials['email'])->first();
 
         if (! $user || ! Hash::check($credentials['password'], $user->password)) {
-            return response()->json(['error' => 'Correo o contraseña incorrectos'], 401);
+            return $this->noStore(response()->json(['error' => 'Correo o contraseña incorrectos'], 401));
         }
 
         $token = JWTAuth::claims(['email' => $user->email])->fromUser($user);
 
         AuditLog::record($user->id, 'login', 'user', $user->id, ['email' => $user->email]);
 
-        $response = response()->json([
+        return $this->authResponse($request, $token, [
             'message' => 'Inicio de sesión exitoso',
-            'token' => $token,
             'user' => [
                 'id' => $user->id,
                 'firstName' => $user->first_name,
@@ -245,8 +280,6 @@ class AuthController extends Controller
                 'roles' => $this->rolesOf($user),
             ],
         ]);
-
-        return $this->withSessionCookies($response, $token, $request);
     }
 
     #[OA\Post(
@@ -255,7 +288,7 @@ class AuthController extends Controller
         tags: ['Auth'],
         security: [['bearerAuth' => []]],
         responses: [
-            new OA\Response(response: 200, description: 'Token renovado'),
+            new OA\Response(response: 200, description: 'Sesión renovada; JWT solo en cliente nativo'),
             new OA\Response(response: 401, description: 'Token no válido o expirado'),
         ]
     )]
@@ -270,13 +303,18 @@ class AuthController extends Controller
             );
         }
 
-        $response = response()->json([
-            'token' => $token,
+        $payload = [
             'token_type' => 'bearer',
             'expires_in' => $this->jwtTtl() * 60,
-        ]);
+        ];
 
-        return $this->withSessionCookies($response, $token, $request, false);
+        if (! $this->isNativeClient($request)) {
+            return $this->withSessionCookies(response()->json($payload), $token, $request, false);
+        }
+
+        $payload['token'] = $token;
+
+        return $this->withoutSessionCookies(response()->json($payload));
     }
 
     #[OA\Post(
@@ -728,6 +766,7 @@ class AuthController extends Controller
         responses: [
             new OA\Response(response: 200, description: 'Roles actualizados exitosamente'),
             new OA\Response(response: 401, description: 'No autenticado'),
+            new OA\Response(response: 403, description: 'No autorizado para modificar estos roles'),
             new OA\Response(response: 404, description: 'Usuario no encontrado'),
             new OA\Response(response: 422, description: 'Datos de validación incorrectos'),
         ]
@@ -739,18 +778,11 @@ class AuthController extends Controller
             'roles.*' => ['string', 'exists:roles,name'],
         ]);
 
-        /** @var User $authUser */
-        $authUser = $request->user();
         $user = User::findOrFail($userId);
 
-        // Un funcionario no puede conceder ni retirar el rol de administrador
-        // (evita escalada de privilegios dentro del área de usuarios).
-        if (! $authUser->hasRole('admin')) {
-            $targetIsAdmin = $user->roles()->where('name', 'admin')->exists();
-            if (in_array('admin', $data['roles'], true) || $targetIsAdmin) {
-                return response()->json(['error' => 'Solo un administrador puede gestionar el rol de administrador'], 403);
-            }
-        }
+        // Autorización centralizada: solo administradores, nunca sobre uno mismo
+        // y sin degradar la última cuenta administradora.
+        Gate::authorize('updateRoles', [$user, $data['roles']]);
 
         DB::transaction(function () use ($user, $data) {
             $user->roles()->detach();

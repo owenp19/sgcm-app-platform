@@ -10,12 +10,12 @@ import {
 import { Capacitor } from '@capacitor/core';
 import { Observable, of, throwError } from 'rxjs';
 import { catchError, finalize, shareReplay, switchMap, tap } from 'rxjs/operators';
-import { AuthService } from '../services/auth.service';
+import { AuthService, NATIVE_CLIENT_HEADER, NATIVE_CLIENT_VALUE } from '../services/auth.service';
 import { ApiConfigService } from '../services/api-config.service';
 import { assertSafeRedirect, evaluateDestination } from '../core/security/api-destination';
 
 // Una sola renovación en curso: evita carreras cuando varias peticiones fallan a la vez.
-let refreshInProgress: Observable<string> | null = null;
+let refreshInProgress: Observable<void> | null = null;
 
 @Injectable()
 export class AuthInterceptor implements HttpInterceptor {
@@ -80,6 +80,7 @@ export class AuthInterceptor implements HttpInterceptor {
     let headers = req.headers;
 
     if (this.native) {
+      headers = headers.set(NATIVE_CLIENT_HEADER, NATIVE_CLIENT_VALUE);
       const token = this.authService.getToken();
       if (token) {
         headers = headers.set('Authorization', `Bearer ${token}`);
@@ -97,12 +98,12 @@ export class AuthInterceptor implements HttpInterceptor {
     return req.clone({ headers, withCredentials: true });
   }
 
-  private refreshOnce(): Observable<string> {
+  private refreshOnce(): Observable<void> {
     if (!refreshInProgress) {
+      // Web: la cookie se rota en el navegador. Nativo: refreshSession guarda
+      // el nuevo JWT en SecureStorage antes de reintentar la petición.
       refreshInProgress = this.authService.refreshSession().pipe(
-        switchMap((response) => response.token
-          ? of(response.token)
-          : throwError(() => new Error('Renovación de sesión sin token'))),
+        switchMap(() => of(void 0)),
         shareReplay(1),
         finalize(() => {
           refreshInProgress = null;

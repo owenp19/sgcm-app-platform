@@ -31,7 +31,7 @@ return [
 
     'allowed_origins_patterns' => [],
 
-    'allowed_headers' => ['Content-Type', 'Authorization', 'X-CSRF-Token'],
+    'allowed_headers' => ['Content-Type', 'Authorization', 'X-CSRF-Token', 'X-OCCRE-Client'],
 
     'exposed_headers' => ['X-CSRF-Token'],
 

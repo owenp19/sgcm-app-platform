@@ -42,7 +42,7 @@ Route::prefix('auth')->group(function () {
         Route::put('/change-password', [AuthController::class, 'changePassword']);
         Route::put('/change-email', [AuthController::class, 'changeEmail']);
         Route::get('/users', [AuthController::class, 'listUsers'])->middleware('role:admin,funcionario');
-        Route::put('/users/{userId}/roles', [AuthController::class, 'updateUserRoles'])->middleware('role:admin,funcionario');
+        Route::put('/users/{userId}/roles', [AuthController::class, 'updateUserRoles'])->middleware('role:admin');
         Route::delete('/users/{userId}', [AuthController::class, 'deleteUser'])->middleware('role:admin');
         Route::get('/biometric-preference', [AuthController::class, 'getBiometricPreference']);
         Route::put('/biometric-preference', [AuthController::class, 'setBiometricPreference']);

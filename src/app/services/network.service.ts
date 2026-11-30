@@ -1,8 +1,12 @@
 import { Injectable } from '@angular/core';
 import { Network } from '@capacitor/network';
 import { BehaviorSubject, Observable } from 'rxjs';
-import { OfflineService } from './offline.service';
 
+/**
+ * Únicamente informa del estado de la red. La sincronización de la cola la
+ * gestiona ConnectivityWatcherService para evitar dependencias circulares con
+ * los interceptores.
+ */
 @Injectable({ providedIn: 'root' })
 export class NetworkService {
   private isConnectedSubject = new BehaviorSubject<boolean>(false);
@@ -10,8 +14,8 @@ export class NetworkService {
   private connectionType = 'unknown';
   private initialized = false;
 
-  constructor(private readonly offline: OfflineService) {
-    this.initializeNetworkListener();
+  constructor() {
+    void this.initializeNetworkListener();
   }
 
   private async initializeNetworkListener(): Promise<void> {
@@ -19,17 +23,14 @@ export class NetworkService {
       const status = await Network.getStatus();
       this.isConnectedSubject.next(status.connected);
       this.connectionType = status.connectionType;
-      this.offline.setOnline(status.connected);
       this.initialized = true;
 
       await Network.addListener('networkStatusChange', (status) => {
         this.isConnectedSubject.next(status.connected);
         this.connectionType = status.connectionType;
-        this.offline.setOnline(status.connected);
       });
     } catch {
       this.isConnectedSubject.next(true);
-      this.offline.setOnline(true);
       this.initialized = true;
     }
   }

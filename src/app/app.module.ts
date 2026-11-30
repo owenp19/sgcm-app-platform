@@ -14,10 +14,15 @@ import { CacheInterceptor } from './interceptors/cache.interceptor';
 import { ErrorInterceptor } from './interceptors/error.interceptor';
 import { TimeoutInterceptor } from './interceptors/timeout.interceptor';
 import { ApiConfigService } from './services/api-config.service';
+import { ConnectivityWatcherService } from './services/connectivity-watcher.service';
 import { environment } from '../environments/environment';
 
 export function initializeApiConfig(apiConfig: ApiConfigService): () => Promise<void> {
   return () => apiConfig.load();
+}
+
+export function initializeConnectivity(watcher: ConnectivityWatcherService): () => void {
+  return () => watcher.start();
 }
 
 @NgModule({
@@ -43,6 +48,12 @@ export function initializeApiConfig(apiConfig: ApiConfigService): () => Promise<
       multi: true,
     },
     {
+      provide: APP_INITIALIZER,
+      useFactory: initializeConnectivity,
+      deps: [ConnectivityWatcherService],
+      multi: true,
+    },
+    {
       provide: RouteReuseStrategy,
       useClass: IonicRouteStrategy,
     },
@@ -53,7 +64,7 @@ export function initializeApiConfig(apiConfig: ApiConfigService): () => Promise<
     },
     {
       provide: HTTP_INTERCEPTORS,
-      useClass: TimeoutInterceptor,
+      useClass: CacheInterceptor,
       multi: true,
     },
     {
@@ -63,7 +74,7 @@ export function initializeApiConfig(apiConfig: ApiConfigService): () => Promise<
     },
     {
       provide: HTTP_INTERCEPTORS,
-      useClass: CacheInterceptor,
+      useClass: TimeoutInterceptor,
       multi: true,
     },
     {

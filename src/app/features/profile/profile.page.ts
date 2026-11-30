@@ -217,7 +217,7 @@ addIcons({
         this.profile.photoUrl = res.photoUrl;
         const token = this.authService.getToken();
         if (token) {
-          await this.authService.saveSession(token, this.profile);
+          await this.authService.saveSession(this.profile, token);
         }
       }
     } catch (error: any) {
@@ -259,7 +259,7 @@ addIcons({
       if (res?.user) {
         this.profile = res.user;
         const token = this.authService.getToken();
-        if (token) await this.authService.saveSession(token, res.user);
+        if (token) await this.authService.saveSession(res.user, token);
       }
       this.isEditing = false;
     } catch (error: any) {
@@ -344,7 +344,7 @@ addIcons({
       if (res?.email) {
         this.profile.email = res.email;
         const token = this.authService.getToken();
-        if (token) await this.authService.saveSession(token, this.profile);
+        if (token) await this.authService.saveSession(this.profile, token);
       }
       this.isChangingEmail = false;
       this.errorMessage = '';

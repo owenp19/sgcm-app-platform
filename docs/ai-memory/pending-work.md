@@ -1,5 +1,26 @@
 # Pending Work - OCCRE
 
+## Almacenamiento offline y privacidad (2026-11-30)
+- [x] Service worker sin reglas comodín de API; solo estáticos y endpoints públicos autorizados.
+- [x] Caché privada aislada por identidad; sin tokens ni datos sensibles en claves globales.
+- [x] Cola restringida a operaciones idempotentes autorizadas, sin fetch directo y con deduplicación.
+- [x] Sincronización por HttpClient y orden de interceptores corregido (Cache antes que Network).
+- [x] Cierre, expiración, sesión inválida y cambio de cuenta aíslan datos en cuarentena sin pérdida silenciosa.
+- [x] 13 pruebas `test:offline`, 19 `test:security`, 56 pruebas PHPUnit de seguridad, `tsc` y build en verde.
+- [ ] Verificación manual en dispositivo nativo de la cola con credenciales reales.
+
+## Autenticación híbrida (2026-11-30)
+- [x] Web/PWA sin JWT en JSON ni en localStorage/sessionStorage; cookie HttpOnly/Secure/SameSite=Lax y CSRF obligatorio.
+- [x] Nativo con `X-OCCRE-Client: native`, JWT en JSON y almacenamiento en SecureStorage.
+- [x] Refresh adaptado: cookie en web, Bearer rotado en nativo; logout y revocación verificados.
+- [x] Pruebas de sesión 12/12 y suite de seguridad 56/56 en verde; `tsc` y build OK.
+
+## Autorización de roles y seeders (2026-11-30)
+- [x] Ruta de cambio de roles restringida a administradores y autorización centralizada en `UserPolicy`.
+- [x] Bloqueo de auto-modificación de roles y de degradación de la última cuenta admin.
+- [x] Seeders de demo con opt-in explícito, entorno local/testing, credenciales fuertes y sin sobrescritura de roles.
+- [x] 7 pruebas nuevas; suites focal y de seguridad completas en verde.
+
 ## SEC-02 - Allowlist de destinos (2026-11-30)
 - [x] Política pura de validación de esquema/host/puerto y detección de URLs manipuladas.
 - [x] Credenciales solo en `/api` del origen autorizado; recursos ajenos sin credenciales.

@@ -17,7 +17,8 @@
     "deploy:full": "npm run build && powershell -NoProfile -ExecutionPolicy Bypass -File deploy-ftp.ps1",
     "watch": "ng build --watch --configuration development",
     "lint": "ng lint",
-    "test:security": "tsc src/app/core/security/api-destination.ts --target es2022 --module commonjs --skipLibCheck --outDir tests/security/.build && node --test tests/security/api-destination.test.mjs"
+    "test:security": "tsc src/app/core/security/api-destination.ts --target es2022 --module commonjs --skipLibCheck --outDir tests/security/.build && node --test tests/security/api-destination.test.mjs",
+    "test:offline": "tsc src/app/core/security/offline-policy.ts --target es2022 --module commonjs --skipLibCheck --outDir tests/security/.build && node --test tests/security/offline-policy.test.mjs"
   },
   "private": true,
   "dependencies": {

@@ -23,12 +23,28 @@
   ],
   "dataGroups": [
     {
-      "name": "api",
-      "urls": ["https://lightslategray-loris-726565.hostingersite.com/api/**"],
+      "name": "public-api",
+      "urls": [
+        "/api/health",
+        "/api/procedures",
+        "/api/procedures/*",
+        "/api/appointments/services",
+        "/api/appointments/offices",
+        "/api/announcements/active",
+        "/api/tourism-card/tariff",
+        "https://lightslategray-loris-726565.hostingersite.com/api/health",
+        "https://lightslategray-loris-726565.hostingersite.com/api/procedures",
+        "https://lightslategray-loris-726565.hostingersite.com/api/procedures/*",
+        "https://lightslategray-loris-726565.hostingersite.com/api/appointments/services",
+        "https://lightslategray-loris-726565.hostingersite.com/api/appointments/offices",
+        "https://lightslategray-loris-726565.hostingersite.com/api/announcements/active",
+        "https://lightslategray-loris-726565.hostingersite.com/api/tourism-card/tariff"
+      ],
       "cacheConfig": {
-        "maxSize": 50,
-        "maxAge": "5m",
-        "strategy": "performance"
+        "maxSize": 20,
+        "maxAge": "1h",
+        "strategy": "freshness",
+        "timeout": "3s"
       }
     }
   ]

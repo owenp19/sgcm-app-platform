@@ -4,7 +4,7 @@
 - FASE 0: completada (skills, AGENTS.md, opencode.json, memoria persistente).
 - FASE 1: auditoría backend/API/MySQL cerrada.
 - **FASE 2: correcciones de seguridad aplicadas (2026-11-12)** — 12 hallazgos corregidos (2 críticas, 5 altas, 4 medias, 1 preventiva); suite de seguridad 41 pruebas / 128 aserciones en verde; 10 pruebas nuevas (38 aserciones). Build Angular de producción OK. Detalle en `docs/security-audit/16-fase2-correcciones.md`.
-- Pendiente de autorización: JWT en cookies, TTL JWT, bloqueo por fuerza bruta, caché compartida, confirmación de email, TLS MySQL, límite de sesiones, logout global, `laravel/tinker` a dev y actualización de dependencias (VULN-029/030).
+- Pendiente de autorización: TTL JWT, bloqueo por fuerza bruta, caché compartida, confirmación de email, TLS MySQL, límite de sesiones, logout global, `laravel/tinker` a dev y actualización de dependencias (VULN-029/030).
 - Entorno: PHP 8.2.12, Composer 2.8.8, Laravel 12.67.0, Angular 20, Ionic 8, Capacitor 8, MySQL.
 - BD de pruebas aislada: `occre_test_db` (usuario `occre_test`, privilegios solo sobre esa BD). Tests de seguridad con `DatabaseTransactions` sobre MySQL; suite completa 16 pruebas / 29 aserciones en verde.
 - Playwright eliminado del proyecto (2026-11-29): devDependency, `playwright.config.ts`, pruebas/evidencias en `docs/auditoria-visual/playwright/` y MCP en `opencode.json`. Los informes históricos de `docs/security-audit/` conservan su registro original.
@@ -17,6 +17,9 @@
 - `shareLocation`: lat/lon obligatorios y rangos válidos (evita 500 por columnas NOT NULL).
 - Suite de seguridad: 31 pruebas en verde (3 archivos nuevos: JWT, health, privacidad de recibo).
 - SEC-02 (2026-11-30): allowlist estricta de destinos de API en el interceptor; credenciales solo para `/api` del origen autorizado; HTTP prohibido en producción; override de URL inactivo en producción; redirecciones validadas. 19 pruebas focalizadas en verde, type-check y build OK.
+- Roles y seeders (2026-11-30): autorización centralizada en `UserPolicy`; ruta de cambio de roles restringida a administradores; prohibida auto-modificación y degradación de la última cuenta admin. Seeders de demo con opt-in explícito, solo local/testing, credenciales fuertes sin valores por defecto y sin sobrescritura de cuentas/roles. 15 pruebas focales / 31 aserciones y 53 pruebas de seguridad / 162 aserciones en verde.
+- Autenticación híbrida (2026-11-30): web/PWA solo cookie HttpOnly/Secure/SameSite=Lax con CSRF y `Cache-Control: no-store`, sin JWT en JSON ni en storage web; nativo envía `X-OCCRE-Client: native`, recibe JWT y lo guarda en SecureStorage; `refreshOnce()` renovó contrato sin exigir token en web. 12 pruebas de sesión / 57 aserciones, 56 pruebas de seguridad / 189 aserciones, `tsc` y build OK.
+- Almacenamiento offline (2026-11-30): el service worker solo cachea estáticos y 7 endpoints públicos explícitos; la caché privada usa claves por usuario, la cola admite solo operaciones idempotentes autorizadas y se replaya por HttpClient con CSRF/autenticación; `CacheInterceptor` va antes que `NetworkInterceptor`; cierre/expiración/cambio de cuenta aíslan datos en cuarentena sin borrar pendientes. 13 pruebas `test:offline` y 19 `test:security` en verde; build OK.
 
 ## Fase 2 — Correcciones aplicadas (2026-11-12)
 - **VULN-01** `/tourism-card/search`: respuesta mínima (sin email, teléfonos, contactos de emergencia, alojamiento, QR ni `receipt_url`); nombre/documento enmascarados para códigos antiguos; acceso completo solo con staff, código de alta entropía o token firmado; `Cache-Control: no-store`.
@@ -37,7 +40,8 @@
 - Cambios sin commit (árbol de trabajo).
 
 ## Pendiente
-- **Requiere autorización:** JWT en cookies HttpOnly (VULN-03), reducción de `JWT_TTL` (VULN-06), bloqueo por fuerza bruta (VULN-011), caché compartida Redis/DB (VULN-012), confirmación de `changeEmail` (VULN-014), TLS MySQL (VULN-015), límite de sesiones concurrentes (VULN-018), logout global (VULN-019), `laravel/tinker` a `require-dev` (VULN-023), validación MIME real de subidas (VULN-028).
+- **SEC-01 completada:** JWT en cookies HttpOnly para web/PWA y Bearer nativo con almacenamiento seguro; no requiere nueva autorización.
+- **Requiere autorización:** reducción de `JWT_TTL` (VULN-06), bloqueo por fuerza bruta (VULN-011), caché compartida Redis/DB (VULN-012), confirmación de `changeEmail` (VULN-014), TLS MySQL (VULN-015), límite de sesiones concurrentes (VULN-018), logout global (VULN-019), `laravel/tinker` a `require-dev` (VULN-023), validación MIME real de subidas (VULN-028).
 - **Dependencias (nuevos advisories):** VULN-029 `composer audit` 8 advisories en 5 paquetes (grpc/grpc, symfony/http-foundation, http-kernel, routing, yaml); VULN-030 `npm audit --omit=dev` 20 vulnerabilidades (3 críticas, 9 altas, 8 moderadas). No se actualizaron.
 - **Acciones operativas de despliegue:** `APP_ENV=production`, `APP_DEBUG=false`, `FRONTEND_URL` real (hoy placeholder `https://tu-app-ionic.com`), `PAYMENT_WEBHOOK_SECRET` fuerte, `GEMINI_API_KEY` real (vacía en este entorno).
 - QR legacy de constancias: se acepta solo si los datos coinciden con el trámite aprobado/finalizado; residual de replay de bajo riesgo.

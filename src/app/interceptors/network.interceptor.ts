@@ -1,25 +1,23 @@
 import { Injectable } from '@angular/core';
-import { HttpInterceptor, HttpRequest, HttpHandler, HttpEvent, HttpErrorResponse } from '@angular/common/http';
+import { HttpEvent, HttpHandler, HttpInterceptor, HttpRequest } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { OFFLINE_REPLAY_HEADER } from '../core/security/offline-policy';
 import { NetworkService } from '../services/network.service';
 
+/** Red de seguridad: impide enviar escrituras sin conexión si la caché no las gestionó. */
 @Injectable()
 export class NetworkInterceptor implements HttpInterceptor {
   constructor(private readonly networkService: NetworkService) {}
 
   intercept(req: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
-    if (!this.networkService.isOnline() && req.method !== 'GET') {
-      return throwError(() => new Error('No hay conexión a internet. Los cambios se guardarán cuando recuperes conexión.'));
+    if (req.headers.has(OFFLINE_REPLAY_HEADER)) {
+      return next.handle(req);
     }
 
-    return next.handle(req).pipe(
-      catchError((error: HttpErrorResponse) => {
-        if (!this.networkService.isOnline()) {
-          console.warn('Operación en cola por falta de conexión:', req.url);
-        }
-        return throwError(() => error);
-      }),
-    );
+    if (!this.networkService.isOnline() && req.method !== 'GET' && req.method !== 'HEAD') {
+      return throwError(() => new Error('Sin conexión. La operación no fue enviada.'));
+    }
+
+    return next.handle(req);
   }
 }
